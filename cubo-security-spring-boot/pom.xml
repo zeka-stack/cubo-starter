@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xmlns="http://maven.apache.org/POM/4.0.0"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>dev.dong4j</groupId>
+        <artifactId>cubo-starter</artifactId>
+        <version>${revision}</version>
+    </parent>
+
+    <artifactId>cubo-security-spring-boot</artifactId>
+    <packaging>pom</packaging>
+    <name>Cubo Security Spring Boot</name>
+    <description>安全基线组件: 统一放行名单(动态可扩展) + HTTP 安全基线(SecurityFilterChain)</description>
+
+    <modules>
+        <module>cubo-security-spring-boot-core</module>
+        <module>cubo-security-spring-boot-autoconfigure</module>
+        <module>cubo-security-spring-boot-starter</module>
+    </modules>
+
+</project>

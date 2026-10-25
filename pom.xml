@@ -96,6 +96,7 @@
         <module>cubo-mybatis-spring-boot</module>
         <module>cubo-rest-spring-boot</module>
         <module>cubo-endpoint-spring-boot</module>
+        <module>cubo-security-spring-boot</module>
     </modules>
 
     <properties>
