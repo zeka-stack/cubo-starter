@@ -132,6 +132,25 @@
         </dependency>
     </dependencies>
 
+    <profiles>
+        <!-- 显式隔离生产可用性回归；默认构建仍编译全部测试，历史示例缺口另行整改。 -->
+        <profile>
+            <id>production-readiness-regression</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-compiler-plugin</artifactId>
+                        <configuration>
+                            <testIncludes>
+                                <testInclude>**/*RegressionTest.java</testInclude>
+                            </testIncludes>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 </project>
 
 
