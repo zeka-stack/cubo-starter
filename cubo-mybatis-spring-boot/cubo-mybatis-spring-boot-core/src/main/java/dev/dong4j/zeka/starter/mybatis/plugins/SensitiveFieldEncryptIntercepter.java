@@ -1,8 +1,5 @@
 package dev.dong4j.zeka.starter.mybatis.plugins;
 
-import com.baomidou.mybatisplus.core.toolkit.Constants;
-
-import org.apache.ibatis.binding.MapperMethod;
 import org.apache.ibatis.executor.Executor;
 import org.apache.ibatis.mapping.MappedStatement;
 import org.apache.ibatis.mapping.SqlCommandType;
@@ -13,20 +10,25 @@ import org.apache.ibatis.plugin.Plugin;
 import org.apache.ibatis.plugin.Signature;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
+import org.springframework.util.ReflectionUtils;
 
 import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 import dev.dong4j.zeka.kernel.common.annotation.SensitiveField;
 import dev.dong4j.zeka.kernel.common.util.AesUtils;
 import dev.dong4j.zeka.kernel.common.util.Base64Utils;
-import dev.dong4j.zeka.kernel.common.util.CollectionUtils;
-import dev.dong4j.zeka.kernel.common.util.ReflectionUtils;
 import dev.dong4j.zeka.kernel.common.util.StringUtils;
 
 /**
- * <p>Description: </p>
+ * 敏感字段写入拦截器，仅在 Executor 绑定数据库参数期间加密。
+ * <p>无论 SQL 成功或失败都恢复明文，保留同一实体上的主键和审计字段回填。
  *
  * @author dong4j
  * @version 1.0.0
@@ -67,40 +69,20 @@ public class SensitiveFieldEncryptIntercepter implements Interceptor {
     public Object intercept(@NotNull Invocation invocation) throws Throwable {
         MappedStatement mappedStatement = (MappedStatement) invocation.getArgs()[0];
         SqlCommandType sqlCommandType = mappedStatement.getSqlCommandType();
-        List<Object> parameterList = new ArrayList<>(2);
-        // 更新操作获取参数实体需要特殊处理下
-        if (SqlCommandType.UPDATE.equals(sqlCommandType)) {
-            Object arg = invocation.getArgs()[1];
-            // 如果期望实现敏感字段更新自动脱敏, 请使用UpdateWrapper方式操作更新
-            if (arg instanceof MapperMethod.ParamMap<?> paramMap) {
-                // et 实体对象 (set 条件值,可以为 null)
-                if (paramMap.containsKey(Constants.ENTITY)) {
-                    Object parameter1 = paramMap.get("et");
-                    if (parameter1 != null) {
-                        parameterList.add(parameter1);
-                    }
-                }
-            }
-        } else if (SqlCommandType.INSERT.equals(sqlCommandType)) {
-            // 插入只会有一个实体
-            Object parameter = invocation.getArgs()[1];
-            if (parameter != null) {
-                parameterList.add(parameter);
+        if (sqlCommandType != SqlCommandType.INSERT && sqlCommandType != SqlCommandType.UPDATE) {
+            return invocation.proceed();
+        }
+        List<Runnable> restorations = new ArrayList<>();
+        Set<Object> visited = Collections.newSetFromMap(new IdentityHashMap<>());
+        try {
+            this.encryptParameter(invocation.getArgs()[1], visited, restorations);
+            return invocation.proceed();
+        } finally {
+            // 不替换实体，避免破坏 MyBatis 主键回填；加密中途失败也恢复已修改字段。
+            for (int i = restorations.size() - 1; i >= 0; i--) {
+                restorations.get(i).run();
             }
         }
-        if (CollectionUtils.isNotEmpty(parameterList)) {
-            for (Object o : parameterList) {
-                Class<?> clazz = o.getClass();
-                if (!clazz.getSuperclass().isInstance(Object.class)) {
-                    // 如果有父类, 需要对父类中判断是否使用自定义注解
-                    Class<?> superclass = clazz.getSuperclass();
-                    this.encryptField(superclass.getDeclaredFields(), o, sqlCommandType);
-                }
-                this.encryptField(o.getClass().getDeclaredFields(), o, sqlCommandType);
-            }
-        }
-
-        return invocation.proceed();
     }
 
     /**
@@ -116,22 +98,41 @@ public class SensitiveFieldEncryptIntercepter implements Interceptor {
     }
 
     /**
-     * Encrypt field
+     * 遍历 MyBatis 参数别名及批量实体；按对象身份去重，避免 et/param1 指向同一对象时加密两次。
      *
-     * @param declaredFields declared fields
-     * @param parameter      parameter
-     * @param sqlCommandType sql command type
-     * @since 1.0.0
+     * @param parameter SQL 参数
+     * @param visited 已访问的参数对象
+     * @param restorations 已修改字段的恢复动作
      */
-    private void encryptField(Field @NotNull [] declaredFields, Object parameter, SqlCommandType sqlCommandType) {
-        for (Field field : declaredFields) {
-            if (field.isAnnotationPresent(SensitiveField.class)) {
-                // 如果使用了指定注解, 对内容加密再存储
-                Object fieldValue = ReflectionUtils.getFieldValue(parameter, field.getName());
-                if (!StringUtils.isEmpty(fieldValue)) {
-                    byte[] encrypt = AesUtils.encrypt(String.valueOf(fieldValue), this.sensitiveKey);
-                    String encryptStr = Base64Utils.encodeToString(encrypt);
-                    ReflectionUtils.setFieldValue(parameter, field.getName(), encryptStr);
+    private void encryptParameter(Object parameter, Set<Object> visited, List<Runnable> restorations) {
+        if (parameter == null || !visited.add(parameter)) {
+            return;
+        }
+        if (parameter instanceof Map<?, ?> map) {
+            map.values().forEach(value -> this.encryptParameter(value, visited, restorations));
+            return;
+        }
+        if (parameter instanceof Iterable<?> iterable) {
+            iterable.forEach(value -> this.encryptParameter(value, visited, restorations));
+            return;
+        }
+        if (parameter instanceof Object[] array) {
+            for (Object value : array) {
+                this.encryptParameter(value, visited, restorations);
+            }
+            return;
+        }
+        for (Class<?> type = parameter.getClass(); type != null && type != Object.class; type = type.getSuperclass()) {
+            for (Field field : type.getDeclaredFields()) {
+                if (Modifier.isStatic(field.getModifiers()) || !field.isAnnotationPresent(SensitiveField.class)) {
+                    continue;
+                }
+                ReflectionUtils.makeAccessible(field);
+                Object value = ReflectionUtils.getField(field, parameter);
+                if (!StringUtils.isEmpty(value)) {
+                    String encrypted = Base64Utils.encodeToString(AesUtils.encrypt(String.valueOf(value), this.sensitiveKey));
+                    restorations.add(() -> ReflectionUtils.setField(field, parameter, value));
+                    ReflectionUtils.setField(field, parameter, encrypted);
                 }
             }
         }
