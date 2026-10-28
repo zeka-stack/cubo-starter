@@ -59,10 +59,14 @@ public abstract class AbstractMessagingListenerAdapter {
     protected void handleMessage(Object rawMessage) {
         // 转换消息格式
         UnifiedMessage unifiedMessage = createUnifiedMessage(rawMessage);
-        context.setMessage(unifiedMessage);
+        // 注册上下文只提供监听配置；每次调用独立持有消息，避免并发消费相互覆盖。
+        MessagingContext invocationContext = new MessagingContext(context.getMessagingType());
+        invocationContext.setTopic(context.getTopic());
+        invocationContext.setGroupId(context.getGroupId());
+        invocationContext.setMessage(unifiedMessage);
 
         // 使用 UnifiedMessageHandlerMethod 调用业务方法
-        handlerMethod.invoke(context);
+        handlerMethod.invoke(invocationContext);
     }
 
     /**
