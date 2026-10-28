@@ -15,6 +15,7 @@ import dev.dong4j.zeka.starter.messaging.context.MessagingContext;
 import dev.dong4j.zeka.starter.messaging.handler.MessagingMessageHandler;
 import dev.dong4j.zeka.starter.messaging.support.MessagingHandlerMethod;
 import dev.dong4j.zeka.starter.messaging.util.MessagingTypeDetector;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 消息监听器注册表
@@ -39,6 +40,7 @@ import dev.dong4j.zeka.starter.messaging.util.MessagingTypeDetector;
  * @date 2025.06.27
  * @since 1.0.0
  */
+@Slf4j
 public class MessagingListenerRegistry implements BeanPostProcessor {
 
     private final MessagingRegistrationHandler registrationHandler;
@@ -125,8 +127,9 @@ public class MessagingListenerRegistry implements BeanPostProcessor {
 
             @Override
             public void onError(Throwable ex, MessagingContext context) {
-                // 自定义错误处理
-                System.err.println("Error processing message: " + ex.getMessage());
+                // 业务异常消息可能携带 payload，诊断日志仅记录类型和监听配置。
+                log.error("Message handler failed: type={}, topic={}, groupId={}, exceptionType={}",
+                    context.getMessagingType(), context.getTopic(), context.getGroupId(), ex.getClass().getName());
             }
         };
     }

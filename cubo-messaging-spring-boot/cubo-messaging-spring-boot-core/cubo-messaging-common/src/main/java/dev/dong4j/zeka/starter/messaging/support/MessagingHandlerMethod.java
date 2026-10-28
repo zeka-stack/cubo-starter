@@ -137,38 +137,24 @@ public class MessagingHandlerMethod {
      *
      * @param ex      目标异常
      * @param context 消息上下文
-     * @throws RuntimeException 如果异常未被处理
+     * @throws RuntimeException 消费失败必须交还容器，由其决定重试或恢复策略
      */
     private void handleInvocationException(Throwable ex, MessagingContext context) {
-        // 根据不同的MQ类型实现不同的异常处理策略
-        switch (context.getMessagingType()) {
-            case KAFKA:
-                handleKafkaException(ex, context);
-                break;
-            case ROCKETMQ:
-                handleRocketMQException(ex, context);
-                break;
-            case TONGHTP:
-                handleTonghtpException(ex, context);
-                break;
-            default:
-                throw new RuntimeException("Unhandled exception in message handler", ex);
+        try {
+            resolver.onError(ex, context);
+        } catch (RuntimeException callbackFailure) {
+            // 诊断回调不能替换业务异常，否则容器的异常分类和重试规则会失真。
+            if (callbackFailure != ex) {
+                ex.addSuppressed(callbackFailure);
+            }
         }
-    }
-
-    private void handleKafkaException(Throwable ex, MessagingContext context) {
-        // Kafka特定的异常处理逻辑
-        resolver.onError(ex, context);
-    }
-
-    private void handleRocketMQException(Throwable ex, MessagingContext context) {
-        // RocketMQ特定的异常处理逻辑
-        resolver.onError(ex, context);
-    }
-
-    private void handleTonghtpException(Throwable ex, MessagingContext context) {
-        // TongHTP特定的异常处理逻辑
-        resolver.onError(ex, context);
+        if (ex instanceof RuntimeException runtimeException) {
+            throw runtimeException;
+        }
+        if (ex instanceof Error error) {
+            throw error;
+        }
+        throw new IllegalStateException("Message handler failed", ex);
     }
 
     /**
@@ -185,7 +171,7 @@ public class MessagingHandlerMethod {
         ArgumentResolverConfig getResolverConfig(Method method, MethodParameter parameter);
 
         /**
-         * 错误处理方法
+         * 观察消费失败；回调返回后仍将原始异常交还监听容器。
          *
          * @param ex      异常
          * @param context 消息上下文
