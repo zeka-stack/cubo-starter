@@ -9,6 +9,7 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.ApplicationContext;
 import org.springframework.core.env.Environment;
 import org.springframework.kafka.config.KafkaListenerEndpointRegistry;
 import org.springframework.kafka.config.KafkaListenerContainerFactory;
@@ -87,16 +88,19 @@ public class MessagingContainerConfiguration {
      *
      * @param kafkaRegistry    Kafka 监听器端点注册表
      * @param rocketmqRegistry RocketMQ 容器注册器
+     * @param applicationContext Spring 应用上下文，用于初始化 RocketMQ 原生容器
      * @param kafkaContainerFactory 名为 kafkaListenerContainerFactory 的原生工厂
      * @return 消息注册处理器实例
      */
     @Bean
     public MessagingRegistrationHandler messagingRegistrationHandler(KafkaListenerEndpointRegistry kafkaRegistry,
                                                                      RocketMQContainerFactoryProxy.RocketMQContainerRegistry rocketmqRegistry,
+                                                                     ApplicationContext applicationContext,
                                                                      @Qualifier("kafkaListenerContainerFactory")
                                                                      ObjectProvider<KafkaListenerContainerFactory<?>> kafkaContainerFactory) {
 
-        return new MessagingRegistrationHandler(kafkaRegistry, rocketmqRegistry, kafkaContainerFactory::getIfAvailable);
+        return new MessagingRegistrationHandler(kafkaRegistry, rocketmqRegistry,
+            kafkaContainerFactory::getIfAvailable, applicationContext);
     }
 
     /**

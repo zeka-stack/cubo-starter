@@ -2,6 +2,7 @@ package dev.dong4j.zeka.starter.messaging.registry;
 
 import org.springframework.kafka.config.KafkaListenerEndpointRegistry;
 import org.springframework.kafka.config.KafkaListenerContainerFactory;
+import org.springframework.context.ApplicationContext;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -47,17 +48,19 @@ public class MessagingRegistrationHandler {
      * @param kafkaRegistry    Kafka 监听器端点注册表
      * @param rocketmqRegistry RocketMQ 容器注册器
      * @param kafkaContainerFactory Kafka 原生容器工厂的延迟提供者
+     * @param applicationContext Spring 应用上下文
      */
     public MessagingRegistrationHandler(
         KafkaListenerEndpointRegistry kafkaRegistry,
         RocketMQContainerFactoryProxy.RocketMQContainerRegistry rocketmqRegistry,
-        Supplier<KafkaListenerContainerFactory<?>> kafkaContainerFactory) {
+        Supplier<KafkaListenerContainerFactory<?>> kafkaContainerFactory,
+        ApplicationContext applicationContext) {
 
         // 注册Kafka工厂
         factories.put(MessagingType.KAFKA, new KafkaContainerFactoryProxy(kafkaRegistry, kafkaContainerFactory));
 
         // 注册RocketMQ工厂
-        factories.put(MessagingType.ROCKETMQ, new RocketMQContainerFactoryProxy(rocketmqRegistry));
+        factories.put(MessagingType.ROCKETMQ, new RocketMQContainerFactoryProxy(rocketmqRegistry, applicationContext));
     }
 
     /**
