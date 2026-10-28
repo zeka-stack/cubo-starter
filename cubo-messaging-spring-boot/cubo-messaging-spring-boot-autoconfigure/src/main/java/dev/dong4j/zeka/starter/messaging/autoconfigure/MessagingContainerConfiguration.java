@@ -3,11 +3,15 @@
 package dev.dong4j.zeka.starter.messaging.autoconfigure;
 
 import org.springframework.boot.autoconfigure.AutoConfiguration;
+import org.springframework.boot.autoconfigure.kafka.KafkaAutoConfiguration;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.core.env.Environment;
 import org.springframework.kafka.config.KafkaListenerEndpointRegistry;
+import org.springframework.kafka.config.KafkaListenerContainerFactory;
 
 import dev.dong4j.zeka.kernel.autoconfigure.condition.ConditionalOnEnabled;
 import dev.dong4j.zeka.starter.messaging.factory.DefaultRocketMQContainerRegistry;
@@ -39,7 +43,7 @@ import dev.dong4j.zeka.starter.messaging.util.MessagingTypeDetector;
  * @date 2025.06.27
  * @since 1.0.0
  */
-@AutoConfiguration
+@AutoConfiguration(after = KafkaAutoConfiguration.class)
 @ConditionalOnEnabled(value = MessagingProperties.PREFIX)
 @EnableConfigurationProperties(MessagingProperties.class)
 public class MessagingContainerConfiguration {
@@ -83,13 +87,16 @@ public class MessagingContainerConfiguration {
      *
      * @param kafkaRegistry    Kafka 监听器端点注册表
      * @param rocketmqRegistry RocketMQ 容器注册器
+     * @param kafkaContainerFactory 名为 kafkaListenerContainerFactory 的原生工厂
      * @return 消息注册处理器实例
      */
     @Bean
     public MessagingRegistrationHandler messagingRegistrationHandler(KafkaListenerEndpointRegistry kafkaRegistry,
-                                                                     RocketMQContainerFactoryProxy.RocketMQContainerRegistry rocketmqRegistry) {
+                                                                     RocketMQContainerFactoryProxy.RocketMQContainerRegistry rocketmqRegistry,
+                                                                     @Qualifier("kafkaListenerContainerFactory")
+                                                                     ObjectProvider<KafkaListenerContainerFactory<?>> kafkaContainerFactory) {
 
-        return new MessagingRegistrationHandler(kafkaRegistry, rocketmqRegistry);
+        return new MessagingRegistrationHandler(kafkaRegistry, rocketmqRegistry, kafkaContainerFactory::getIfAvailable);
     }
 
     /**

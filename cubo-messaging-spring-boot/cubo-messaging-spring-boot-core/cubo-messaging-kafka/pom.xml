@@ -13,6 +13,19 @@
     <name>Cubo Messaging Kafka</name>
 
     <dependencies>
+        <!-- 嵌入式 Kafka 回归测试需要 Scala；生产依赖继续沿用原有排除规则。 -->
+        <dependency>
+            <groupId>org.scala-lang</groupId>
+            <artifactId>scala-library</artifactId>
+            <version>2.13.15</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.scala-lang</groupId>
+            <artifactId>scala-reflect</artifactId>
+            <version>2.13.15</version>
+            <scope>test</scope>
+        </dependency>
         <dependency>
             <groupId>dev.dong4j</groupId>
             <artifactId>cubo-messaging-common</artifactId>
