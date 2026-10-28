@@ -30,6 +30,7 @@ import dev.dong4j.zeka.starter.rest.interceptor.CurrentUserInterceptor;
 import dev.dong4j.zeka.starter.rest.interceptor.TraceInterceptor;
 import dev.dong4j.zeka.starter.rest.support.CurrentUserArgumentResolver;
 import dev.dong4j.zeka.starter.rest.support.CurrentUserService;
+import dev.dong4j.zeka.starter.rest.support.JwtCurrentUserService;
 import jakarta.servlet.Servlet;
 import lombok.extern.slf4j.Slf4j;
 
@@ -90,7 +91,7 @@ import lombok.extern.slf4j.Slf4j;
  */
 @Slf4j
 @AutoConfiguration
-@EnableConfigurationProperties(value = {ServerProperties.class, XssProperties.class})
+@EnableConfigurationProperties(value = {ServerProperties.class, XssProperties.class, RestProperties.class})
 @ConditionalOnClass(value = {Servlet.class, DispatcherServlet.class, ZekaServletExceptionErrorAttributes.class})
 @ConditionalOnEnabled(value = RestProperties.PREFIX)
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
@@ -125,17 +126,22 @@ public class ServletAutoConfiguration implements ZekaAutoConfiguration {
      * 请求头处理等功能。
      * <p>
      * 默认实现特点：
-     * - 使用接口的默认方法实现
-     * - 支持基于 JWT 的用户认证
+     * - 显式启用 JWT 时校验密钥并使用验签服务
+     * - 未启用时默认不授予身份，不影响公开接口
      * - 提供扩展点供用户自定义实现
      * - 与框架的认证机制集成
      *
+     * @param properties REST 配置
      * @return 当前用户信息服务的默认实现
      * @since 1.0.0
      */
     @Bean
     @ConditionalOnMissingBean
-    public CurrentUserService currentUserService() {
+    public CurrentUserService currentUserService(RestProperties properties) {
+        RestProperties.Jwt jwt = properties.getJwt();
+        if (jwt.isEnabled()) {
+            return new JwtCurrentUserService(jwt.getSigningKey(), jwt.getIssuer(), jwt.getAudience());
+        }
         return new CurrentUserService() {
         };
     }

@@ -45,3 +45,44 @@ class ServletIdentityConfigurationRegressionTest {
     void explicitTrueEnablesFilter() {
         runner.withPropertyValues("zeka-stack.rest.enable-global-parameter-filter=true")
             .run(context -> assertThat(context).hasNotFailed().hasBean(FILTER_BEAN));
+    }
+
+    /** 开启内置认证但未提供密钥，必须在启动阶段说明缺少的配置项。 */
+    @Test
+    void enabledJwtRequiresKeyAtStartup() {
+        runner.withPropertyValues("zeka-stack.rest.jwt.enabled=true").run(context -> {
+            assertThat(context).hasFailed();
+            assertThat(context.getStartupFailure()).hasStackTraceContaining("zeka-stack.rest.jwt.signing-key");
+        });
+    }
+
+    /** 网关接入方的自定义服务优先于内置 JWT，不要求无关密钥。 */
+    @Test
+    void customServiceOverridesJwtAndFeedsFilter() {
+        CurrentUserService custom = new CurrentUserService() {
+            @Override
+            public CurrentUser getCurrentUser(String token) {
+                return AuthorizationUser.builder().id(42L).tenantId(7L).build();
+            }
+        };
+        runner.withBean(CurrentUserService.class, () -> custom)
+            .withPropertyValues("zeka-stack.rest.jwt.enabled=true", "zeka-stack.rest.enable-global-parameter-filter=true")
+            .run(context -> {
+                assertThat(context).hasNotFailed().hasSingleBean(CurrentUserService.class);
+                assertThat(context.getBean(CurrentUserService.class)).isSameAs(custom);
+                FilterRegistrationBean<?> registration = context.getBean(FILTER_BEAN, FilterRegistrationBean.class);
+                MockHttpServletRequest request = new MockHttpServletRequest();
+                request.addHeader("X-Client-Token", "gateway-session");
+                registration.getFilter().doFilter(request, new MockHttpServletResponse(), (req, res) ->
+                    assertEquals("42", req.getParameter("currentUserId")));
+            });
+    }
+
+    /** 有效密钥配置能够创建内置验证器，无需业务自定义 Bean。 */
+    @Test
+    void configuredJwtStarts() {
+        runner.withPropertyValues("zeka-stack.rest.jwt.enabled=true",
+            "zeka-stack.rest.jwt.signing-key=" + "k".repeat(64))
+            .run(context -> assertThat(context).hasNotFailed().hasSingleBean(CurrentUserService.class));
+    }
+}

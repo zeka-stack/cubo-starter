@@ -71,6 +71,7 @@ import dev.dong4j.zeka.starter.rest.interceptor.AuthenticationInterceptor;
 import dev.dong4j.zeka.starter.rest.interceptor.CurrentUserInterceptor;
 import dev.dong4j.zeka.starter.rest.mapping.ApiVersionRequestMappingHandlerMapping;
 import dev.dong4j.zeka.starter.rest.support.CurrentUserArgumentResolver;
+import dev.dong4j.zeka.starter.rest.support.CurrentUserService;
 import dev.dong4j.zeka.starter.rest.support.FormdataBodyArgumentResolver;
 import dev.dong4j.zeka.starter.rest.support.RequestAbstractFormMethodArgumentResolver;
 import dev.dong4j.zeka.starter.rest.support.RequestSingleParamHandlerMethodArgumentResolver;
@@ -238,6 +239,7 @@ public class ServletWebAutoConfiguration implements WebMvcConfigurer, ZekaAutoCo
      * <p>
      * 参数注入过滤器，用于在请求处理过程中自动注入一些全局性的参数。
      *
+     * @param currentUserService 与认证拦截器共享的身份服务
      * @return 配置好的全局参数注入过滤器注册Bean
      * @see RestProperties#isEnableGlobalParameterFilter 全局参数注入过滤器开关配置
      * @since 1.0.0
@@ -247,11 +249,12 @@ public class ServletWebAutoConfiguration implements WebMvcConfigurer, ZekaAutoCo
     @ConditionalOnProperty(
         value = ConfigKey.REST_ENABLE_GLOBAL_PARAMETER_FILTER,
         havingValue = ConfigDefaultValue.TRUE_STRING,
-        matchIfMissing = true
+        matchIfMissing = false
     )
-    public FilterRegistrationBean<GlobalParameterFilter> globalParameterFilterFilterRegistrationBean() {
+    public FilterRegistrationBean<GlobalParameterFilter> globalParameterFilterFilterRegistrationBean(
+        CurrentUserService currentUserService) {
         log.info("加载全局参数注入拦截器: {}", GlobalParameterFilter.class);
-        FilterRegistrationBean<GlobalParameterFilter> bean = new FilterRegistrationBean<>(new GlobalParameterFilter());
+        FilterRegistrationBean<GlobalParameterFilter> bean = new FilterRegistrationBean<>(new GlobalParameterFilter(currentUserService));
         InnerWebUtils.setUrlPatterns(bean, Ordered.LOWEST_PRECEDENCE - 1000);
         return bean;
     }

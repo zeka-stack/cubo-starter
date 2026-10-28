@@ -5,227 +5,121 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.web.util.ContentCachingRequestWrapper;
 
 import java.io.IOException;
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Enumeration;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Objects;
 
-import dev.dong4j.zeka.kernel.auth.constant.AuthConstant;
-import dev.dong4j.zeka.kernel.auth.entity.AuthorizationUser;
-import dev.dong4j.zeka.kernel.auth.util.JwtUtils;
+import dev.dong4j.zeka.kernel.auth.CurrentUser;
 import dev.dong4j.zeka.kernel.common.exception.LowestException;
-import dev.dong4j.zeka.kernel.common.util.ObjectUtils;
-import dev.dong4j.zeka.kernel.common.util.StringUtils;
 import dev.dong4j.zeka.kernel.web.support.CacheRequestEnhanceWrapper;
+import dev.dong4j.zeka.starter.rest.support.CurrentUserService;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import lombok.extern.slf4j.Slf4j;
 
 /**
- * 全局参数过滤器
- * <p> 用于在请求处理过程中增强请求参数, 特别是添加当前用户 ID 和租户 ID 参数, 基于请求中的 Token 解析用户信息并注入到请求参数中, 以供后续业务逻辑使用.
- * 该过滤器确保每个请求在处理前都会经过参数增强处理, 适用于需要基于 Token 认证的 Web 应用场景.
+ * 全局身份参数注入过滤器，身份由应用配置的 CurrentUserService 验证。
+ * <p>只有显式启用时才注册，保留参数不可由客户端覆盖。
  *
  * @author dong4j
- * @version 1.0.0
- * @email "mailto:dong4j@gmail.com"
- * @date 2025.12.22
  * @since 2.0.0
  */
-@Slf4j
 public class GlobalParameterFilter extends OncePerRequestFilter {
+    /** 与认证拦截器共用身份解析策略。 */
+    private final CurrentUserService currentUserService;
+
+    /** 无配置时不授予身份，保留手动创建过滤器的兼容入口。 */
+    public GlobalParameterFilter() {
+        this(new CurrentUserService() { });
+    }
+
     /**
-     * 过滤器核心处理方法
-     * <p>
-     * 该方法是过滤器的入口点，负责包装原始请求对象并添加 Token 解析功能。
-     * 根据请求对象的类型选择合适的包装策略，确保请求体可以被多次读取。
-     * <p>
-     * 处理流程：
-     * 1. 检查请求对象类型，确定是否已经被缓存包装
-     * 2. 使用 TokenRequestWrapper 包装请求，增加 Token 解析能力
-     * 3. 将包装后的请求传递给后续的过滤器链
-     * <p>
-     * 包装策略：
-     * - 如果请求已经是 CacheRequestEnhanceWrapper 类型，直接使用其缓存的请求包装器
-     * - 否则创建新的 ContentCachingRequestWrapper 进行包装
+     * 使用业务提供或内置的可信身份服务。
      *
-     * @param request     HTTP 请求对象
-     * @param response    HTTP 响应对象
-     * @param filterChain 过滤器链，用于继续处理请求
-     * @throws ServletException 当 Servlet 处理发生异常时抛出
-     * @throws IOException      当 I/O 操作发生异常时抛出
-     * @since 1.0.0
+     * @param currentUserService 可信身份服务
      */
+    public GlobalParameterFilter(CurrentUserService currentUserService) {
+        this.currentUserService = Objects.requireNonNull(currentUserService);
+    }
+
+    /** 每个请求只解析一次身份，所有参数访问方式使用同一结果。 */
     @Override
     public void doFilterInternal(@NotNull HttpServletRequest request,
                                  @NotNull HttpServletResponse response,
                                  @NotNull FilterChain filterChain) throws ServletException, IOException {
-
-        if (request instanceof CacheRequestEnhanceWrapper) {
-            // 如果请求已经被缓存包装，直接使用其内部的缓存请求包装器
-            filterChain.doFilter(new TokenRequestWrapper(((CacheRequestEnhanceWrapper) request).getCachingRequestWrapper()), response);
-        } else {
-            // 创建新的内容缓存请求包装器，确保请求体可以被多次读取
-            filterChain.doFilter(new TokenRequestWrapper(new ContentCachingRequestWrapper(request)), response);
-        }
+        CurrentUser user = this.currentUserService.getCurrentUser(request);
+        ContentCachingRequestWrapper cached = request instanceof CacheRequestEnhanceWrapper wrapper
+            ? wrapper.getCachingRequestWrapper() : new ContentCachingRequestWrapper(request);
+        filterChain.doFilter(new TokenRequestWrapper(cached, user), response);
     }
 
-    /**
-     * Token 参数解析请求包装器
-     * <p>
-     * 该内部类继承自 CacheRequestEnhanceWrapper，增强了请求参数获取的能力。
-     * 主要功能是在原有请求参数的基础上，动态添加从 JWT Token 中解析出的
-     * 用户身份信息参数（currentUserId 和 currentTenantId）。
-     * <p>
-     * 实现原理：
-     * 1. 重写 getParameterNames() 方法，在有 Token 时动态添加虚拟参数名
-     * 2. 重写 getParameterValues() 方法，在获取虚拟参数时解析 Token
-     * 3. 支持多种 Token 传递方式（Authorization Header 和 X-Client-Token）
-     * <p>
-     * 虚拟参数：
-     * - currentUserId: 当前登录用户的 ID
-     * - currentTenantId: 当前用户所属租户的 ID
-     * <p>
-     * 错误处理：
-     * - Token 不存在或解析失败时抛出授权异常
-     * - 记录详细的错误日志，方便问题排查
-     * <p>
-     * 使用场景：
-     * 主要用于 Spring MVC 的参数绑定机制，当 Controller 方法参数为 POJO 类型时，
-     * Spring 会遍历所有请求参数并对 POJO 属性进行赋值。
-     *
-     * @author dong4j
-     * @version 1.0.0
-     * @email "mailto:dong4j@gmail.com"
-     * @date 2019.12.25 23:51
-     * @since 1.0.0
-     */
+    /** 包装请求，防止通过 parameterMap 或单值读取绕过身份参数覆盖。 */
     private static class TokenRequestWrapper extends CacheRequestEnhanceWrapper {
-        /** 当前用户ID参数名常量 */
+        /** 当前用户参数名。 */
         private static final String CURRENT_USER_ID = "currentUserId";
-        /** 当前租户ID参数名常量 */
+        /** 当前租户参数名。 */
         private static final String CURRENT_TENANT_ID = "currentTenantId";
+        /** 当前请求的可信身份。 */
+        private final CurrentUser user;
 
         /**
-         * 构造方法，初始化 Token 请求包装器
-         * <p>
-         * 接收一个已经被内容缓存包装的请求对象，
-         * 在其基础上添加 Token 解析和参数注入功能。
+         * 保存已验证身份，禁止从包装器内再次解码原始令牌。
          *
-         * @param request 已经被内容缓存包装的请求对象
-         * @since 1.0.0
+         * @param request 已缓存的请求
+         * @param user 可信身份，可为空
          */
-        TokenRequestWrapper(ContentCachingRequestWrapper request) {
+        TokenRequestWrapper(ContentCachingRequestWrapper request, CurrentUser user) {
             super(request);
+            this.user = user;
         }
 
-        /**
-         * 获取所有请求参数名集合（包括虚拟参数）
-         * <p>
-         * 该方法被 Spring MVC 用于参数绑定，特别是当 Controller 方法参数为 POJO 类型时。
-         * Spring 会遍历所有参数名，并尝试对 POJO 的对应属性进行赋值。
-         * <p>
-         * 增强功能：
-         * 1. 获取原始请求中的所有参数名
-         * 2. 检查是否存在有效的 JWT Token
-         * 3. 如果 Token 存在，动态添加 currentUserId 和 currentTenantId 参数名
-         * 4. 返回完整的参数名列表供 Spring 使用
-         * <p>
-         * 注意事项：
-         * - 只有在检测到有效 Token 时才会添加虚拟参数
-         * - 返回的是不可修改的枚举对象，确保线程安全
-         *
-         * @return 包含所有参数名（包括虚拟参数）的枚举对象
-         * @since 1.0.0
-         */
+        /** 返回统一参数视图中的名称，不重复添加客户端已传入的保留名称。 */
         @Override
         public Enumeration<String> getParameterNames() {
-            Enumeration<String> enumeration = super.getParameterNames();
-            ArrayList<String> list = Collections.list(enumeration);
-            // 获取当前请求中的 Token
-            String token = this.getToken();
-            if (StringUtils.isNotBlank(token)) {
-                // 如果 Token 存在且不为空，添加虚拟参数名
-                list.add(CURRENT_USER_ID);
-                list.add(CURRENT_TENANT_ID);
-                return Collections.enumeration(list);
-            } else {
-                // Token 不存在时，返回原始参数名列表
-                return super.getParameterNames();
-            }
+            return Collections.enumeration(this.getParameterMap().keySet());
         }
 
-        private String getToken() {
-            // 当有 token 字段时动态的添加 currentUserId 和 currentClientId 字段
-            // 优先从 Authorization Header 中获取 JWT Token
-            String authentication = JwtUtils.getToken(this.getHeader(AuthConstant.OAUTH_HEADER_TYPE));
-            // 如果 Authorization Header 中没有 Token，尝试从 X-Client-Token Header 获取
-            return StringUtils.isBlank(authentication) ? this.getHeader(AuthConstant.X_CLIENT_TOKEN) : authentication;
-        }
-
-        /**
-         * 获取指定参数的值数组（支持虚拟参数）
-         * <p>
-         * 该方法是 Spring MVC 参数绑定的核心方法，当 Controller 方法需要获取参数值时会调用。
-         * 对于虚拟参数（currentUserId 和 currentTenantId），会自动从 JWT Token 中解析。
-         * <p>
-         * 处理逻辑：
-         * 1. 检查是否为虚拟参数（currentUserId 或 currentTenantId）
-         * 2. 如果是虚拟参数，获取并解析 JWT Token
-         * 3. 从 Token 中提取用户信息，返回对应的用户ID或租户ID
-         * 4. 如果不是虚拟参数，委托给父类处理
-         * <p>
-         * 异常处理：
-         * - Token 不存在时抛出“请求未授权”异常
-         * - Token 解析失败时抛出“请求未授权”异常
-         * - 记录详细的错误日志，包含请求路径和参数名
-         * <p>
-         * 返回格式：
-         * - 返回字符串数组，即使只有一个值也会封装成数组
-         * - 这符合 Servlet API 的设计，支持多值参数
-         *
-         * @param name 参数名，可能是原始参数或虚拟参数
-         * @return 参数值数组，对于虚拟参数会从 Token 中解析
-         * @throws LowestException 当 Token 不存在或解析失败时抛出
-         * @since 1.0.0
-         */
+        /** 单值读取也必须走身份验证结果。 */
         @Override
-        @SuppressWarnings("checkstyle:ReturnCount")
+        public String getParameter(String name) {
+            String[] values = this.getParameterValues(name);
+            return values == null || values.length == 0 ? null : values[0];
+        }
+
+        /** 无可信身份时拒绝读取保留字段，普通参数照常传递。 */
+        @Override
         public String[] getParameterValues(String name) {
             if (CURRENT_USER_ID.equals(name) || CURRENT_TENANT_ID.equals(name)) {
-                // 对于虚拟参数，需要从 Token 中解析
-                String token = this.getToken();
-                if (StringUtils.isNotBlank(token)) {
-                    // Token 存在，尝试解析用户信息
-                    AuthorizationUser user = JwtUtils.PlayGround.getUser(token);
-                    if (ObjectUtils.isNull(user)) {
-                        // Token 解析失败，记录错误日志并抛出异常
-                        log.error("[{}] 使用了 [{}] 或 [{}] 参数名, 但是解析 token 失败",
-                                  this.cachingRequestWrapper.getPathInfo(),
-                                  CURRENT_USER_ID,
-                                  CURRENT_TENANT_ID);
-                        throw new LowestException("B.A-40001", "请求未授权");
-                    }
-
-                    // 根据参数名返回对应的用户信息
-                    if (CURRENT_USER_ID.equals(name)) {
-                        return new String[] {String.valueOf(user.getId())};
-                    } else {
-                        return new String[] {String.valueOf(user.getTenantId())};
-                    }
-                } else {
-                    // Token 不存在，记录错误日志并抛出异常
-                    log.error("[{}] 使用了 [{}] 或 [{}] 参数名, 但是未获取到 token",
-                              this.cachingRequestWrapper.getPathInfo(),
-                              CURRENT_USER_ID,
-                              CURRENT_TENANT_ID);
-
+                if (this.user == null) {
                     throw new LowestException("B.A-40001", "请求未授权");
                 }
+                Long value = CURRENT_USER_ID.equals(name) ? this.user.getId() : this.user.getTenantId();
+                return value == null ? null : new String[] {String.valueOf(value)};
             }
-            // 不是虚拟参数，委托给父类处理
             return super.getParameterValues(name);
+        }
+
+        /** 所有 Servlet 参数入口保持一致，匿名请求不接受客户端伪造的身份参数。 */
+        @Override
+        public Map<String, String[]> getParameterMap() {
+            Map<String, String[]> parameters = new LinkedHashMap<>(super.getParameterMap());
+            parameters.remove(CURRENT_USER_ID);
+            parameters.remove(CURRENT_TENANT_ID);
+            if (this.user != null) {
+                if (this.user.getId() != null) {
+                    parameters.put(CURRENT_USER_ID, this.getParameterValues(CURRENT_USER_ID));
+                }
+                if (this.user.getTenantId() != null) {
+                    parameters.put(CURRENT_TENANT_ID, this.getParameterValues(CURRENT_TENANT_ID));
+                }
+            } else if (super.getParameterMap().containsKey(CURRENT_USER_ID)
+                || super.getParameterMap().containsKey(CURRENT_TENANT_ID)) {
+                throw new LowestException("B.A-40001", "请求未授权");
+            }
+            return Collections.unmodifiableMap(parameters);
         }
     }
 }

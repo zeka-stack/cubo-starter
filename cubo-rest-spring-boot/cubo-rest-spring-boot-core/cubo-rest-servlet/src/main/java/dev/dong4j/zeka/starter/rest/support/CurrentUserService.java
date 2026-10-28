@@ -4,7 +4,6 @@ import org.jetbrains.annotations.NotNull;
 
 import dev.dong4j.zeka.kernel.auth.CurrentUser;
 import dev.dong4j.zeka.kernel.auth.util.AuthUtils;
-import dev.dong4j.zeka.kernel.auth.util.JwtUtils;
 import dev.dong4j.zeka.kernel.common.util.StringUtils;
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -22,16 +21,15 @@ public interface CurrentUserService {
 
     /**
      * 通过 JWT Token 获取当前用户信息
-     * <p> 该方法提供了从 JWT Token 中解析用户信息的默认实现. 使用框架内置的 JwtUtils 工具类进行 Token 解析和验证.
-     * <p> 处理流程包括验证 Token 的格式和签名, 检查有效期, 从 payload 提取用户信息并封装为 CurrentUser 对象.
-     * <p> 若 Token 格式错误, 过期或签名验证失败, 将返回 null.
+     * <p> 默认不授予身份。应用应提供可信实现，或显式启用内置 JWT 验证服务。
+     * <p> 不允许回退到仅解码 payload 的方式建立服务端身份。
      *
      * @param token JWT Token 字符串, 不能为 null
      * @return 解析成功的用户信息, 解析失败时返回 null
      * @since 1.0.0
      */
     default CurrentUser getCurrentUser(String token) {
-        return JwtUtils.PlayGround.getUser(token);
+        return null;
     }
 
     /**

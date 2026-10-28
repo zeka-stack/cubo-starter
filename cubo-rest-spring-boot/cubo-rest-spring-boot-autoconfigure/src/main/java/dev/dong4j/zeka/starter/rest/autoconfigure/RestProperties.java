@@ -66,6 +66,24 @@ public class RestProperties extends ZekaProperties {
     private Multipart multipart = new Multipart();
     /** JSON 序列化相关配置 */
     private Json json = new Json();
+    /** 内置 JWT 身份验证；默认关闭，业务自定义身份服务不依赖此配置。 */
+    private Jwt jwt = new Jwt();
+
+    /**
+     * 内置 HMAC JWT 验证配置。密钥只从外部配置读取，不提供可用默认值。
+     */
+    @Getter
+    @Setter
+    public static class Jwt {
+        /** 是否启用内置 JWT 身份验证。 */
+        private boolean enabled;
+        /** UTF-8 HMAC 密钥，至少 32 字节。 */
+        private String signingKey;
+        /** 配置后严格匹配签发者。 */
+        private String issuer;
+        /** 配置后严格匹配接收方。 */
+        private String audience;
+    }
 
     /**
      * HTTP 连接池配置类
