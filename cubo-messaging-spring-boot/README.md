@@ -38,6 +38,19 @@ public class AccountEventService {
 
 API 为 sendSync(UnifiedMessage)、sendAsync(UnifiedMessage)、sendOneWay(UnifiedMessage)。withKey 接收 MessageKey，多实现选择用 forType(MessagingType)。异步返回 CompletableFuture，调用方必须处理失败。
 
+### 消息关联字段与失败日志
+
+调用方可以通过 `withKey(MessageKey.of("order-123"))` 和 `addHeader("traceId", traceId)` 提供关联字段：
+
+- Kafka 发送时保留 `byte[]` header，其余非空值按 `toString()` 转成 UTF-8 字节，空值保持 `null`。消费后的 header 仍为原生 `byte[]`；重复 header 名称以最后一个值为准。
+- RocketMQ 消费适配器接收 `MessageExt`，保留消息键和属性；业务方法收到的 `UnifiedMessage.payload` 仍是 UTF-8 字符串。直接调用适配器的代码需改为传入 `MessageExt`。
+- 组件失败摘要读取当前消息的 `traceId`，缺失时读取 `X-Trace-Id`，均缺失则记录 `null`。不会读取可能遗留的线程 traceId，也不会自动生成或向其他线程传播 traceId。
+- 失败摘要包含中间件类型、topic、groupId、消息键、traceId、异常类型，不输出 payload、完整 headers 或异常正文。关联字段应使用业务认可的非敏感标识。
+
+业务异常仍按原有契约抛回原生容器。Kafka 的重试/死信由使用方的原生工厂配置；
+RocketMQ 使用原生容器及 broker 策略，组件不额外覆盖生产重试次数。消费幂等由业务方保证。
+上述脱敏范围是组件自身的失败摘要；原生容器可能记录异常堆栈，业务异常正文及应用日志配置仍需避免包含敏感数据。
+
 ## 消息监听
 
 ```java

@@ -7,6 +7,7 @@ import java.lang.reflect.Method;
 import dev.dong4j.zeka.starter.messaging.context.MessagingContext;
 import dev.dong4j.zeka.starter.messaging.model.UnifiedMessage;
 import dev.dong4j.zeka.starter.messaging.support.MessagingHandlerMethod;
+import dev.dong4j.zeka.starter.messaging.template.model.MessageKey;
 
 /**
  * Kafka 消息监听适配器
@@ -63,6 +64,12 @@ public class KafkaMessagingListenerAdapter extends AbstractMessagingListenerAdap
     @Override
     protected UnifiedMessage createUnifiedMessage(Object rawMessage) {
         ConsumerRecord<String, String> record = (ConsumerRecord<String, String>) rawMessage;
-        return new UnifiedMessage(record.topic(), record.value());
+        UnifiedMessage message = new UnifiedMessage(record.topic(), record.value());
+        if (record.key() != null) {
+            message.withKey(MessageKey.of(record.key()));
+        }
+        // 保留原生二进制 header；统一模型每个名称只存一个值，重复名称以最后一个为准。
+        record.headers().forEach(header -> message.addHeader(header.key(), header.value()));
+        return message;
     }
 }

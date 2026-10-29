@@ -3,6 +3,7 @@ package dev.dong4j.zeka.starter.messaging.template;
 import org.apache.kafka.clients.producer.ProducerRecord;
 import org.springframework.kafka.core.KafkaTemplate;
 
+import java.nio.charset.StandardCharsets;
 import java.util.concurrent.CompletableFuture;
 
 import dev.dong4j.zeka.starter.messaging.model.UnifiedMessage;
@@ -56,10 +57,12 @@ public class KafkaMessagingTemplateAdapter implements MessagingTemplateAdapter {
         String topic = message.getDestination();
         Object payload = message.getPayload();
 
-        if (message.getMessageKey() != null) {
-            return new ProducerRecord<>(topic, message.getMessageKey().getKey().toString(), payload);
-        }
-        return new ProducerRecord<>(topic, payload);
+        String key = message.getMessageKey() == null ? null : message.getMessageKey().getKey().toString();
+        ProducerRecord<String, Object> record = new ProducerRecord<>(topic, key, payload);
+        // Kafka 原生 header 是字节数组；保留二进制值，文本统一使用 UTF-8。
+        message.getHeaders().forEach((name, value) -> record.headers().add(name,
+            value == null ? null : value instanceof byte[] bytes ? bytes : value.toString().getBytes(StandardCharsets.UTF_8)));
+        return record;
     }
 
     private SendResult convertSendResult(org.springframework.kafka.support.SendResult<?, ?> result) {

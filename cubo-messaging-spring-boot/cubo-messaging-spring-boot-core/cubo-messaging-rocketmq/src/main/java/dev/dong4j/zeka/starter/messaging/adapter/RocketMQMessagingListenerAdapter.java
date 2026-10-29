@@ -1,10 +1,13 @@
 package dev.dong4j.zeka.starter.messaging.adapter;
 
 import java.lang.reflect.Method;
+import java.nio.charset.StandardCharsets;
 
 import dev.dong4j.zeka.starter.messaging.context.MessagingContext;
 import dev.dong4j.zeka.starter.messaging.model.UnifiedMessage;
 import dev.dong4j.zeka.starter.messaging.support.MessagingHandlerMethod;
+import dev.dong4j.zeka.starter.messaging.template.model.MessageKey;
+import org.apache.rocketmq.common.message.MessageExt;
 
 /**
  * RocketMQ 消息监听适配器
@@ -28,7 +31,7 @@ import dev.dong4j.zeka.starter.messaging.support.MessagingHandlerMethod;
  * @since 1.0.0
  */
 public class RocketMQMessagingListenerAdapter extends AbstractMessagingListenerAdapter
-    implements org.apache.rocketmq.spring.core.RocketMQListener<String> {
+    implements org.apache.rocketmq.spring.core.RocketMQListener<MessageExt> {
 
     /**
      * 构造方法
@@ -49,7 +52,7 @@ public class RocketMQMessagingListenerAdapter extends AbstractMessagingListenerA
      * @param message RocketMQ 原始消息
      */
     @Override
-    public void onMessage(String message) {
+    public void onMessage(MessageExt message) {
         handleMessage(message);
     }
 
@@ -61,7 +64,15 @@ public class RocketMQMessagingListenerAdapter extends AbstractMessagingListenerA
      */
     @Override
     protected UnifiedMessage createUnifiedMessage(Object rawMessage) {
-        // 实际应用中可能需要更复杂的转换
-        return new UnifiedMessage(getContext().getTopic(), rawMessage);
+        MessageExt raw = (MessageExt) rawMessage;
+        // 原生消息保留 key/属性，但业务 payload 继续遵循原有 UTF-8 字符串契约。
+        UnifiedMessage message = new UnifiedMessage(raw.getTopic(), new String(raw.getBody(), StandardCharsets.UTF_8));
+        if (raw.getKeys() != null) {
+            message.withKey(MessageKey.of(raw.getKeys()));
+        }
+        if (raw.getProperties() != null) {
+            raw.getProperties().forEach(message::addHeader);
+        }
+        return message;
     }
 }

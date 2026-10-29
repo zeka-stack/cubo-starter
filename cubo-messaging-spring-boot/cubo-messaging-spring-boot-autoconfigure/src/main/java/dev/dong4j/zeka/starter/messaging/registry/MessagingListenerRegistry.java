@@ -6,13 +6,16 @@ import org.springframework.beans.factory.config.BeanPostProcessor;
 import org.springframework.core.MethodParameter;
 
 import java.lang.reflect.Method;
+import java.nio.charset.StandardCharsets;
 
+import dev.dong4j.zeka.kernel.common.constant.TraceConstant;
 import dev.dong4j.zeka.starter.messaging.adapter.AbstractMessagingListenerAdapter;
 import dev.dong4j.zeka.starter.messaging.adapter.KafkaMessagingListenerAdapter;
 import dev.dong4j.zeka.starter.messaging.adapter.RocketMQMessagingListenerAdapter;
 import dev.dong4j.zeka.starter.messaging.annotation.MessagingListener;
 import dev.dong4j.zeka.starter.messaging.context.MessagingContext;
 import dev.dong4j.zeka.starter.messaging.handler.MessagingMessageHandler;
+import dev.dong4j.zeka.starter.messaging.model.UnifiedMessage;
 import dev.dong4j.zeka.starter.messaging.support.MessagingHandlerMethod;
 import dev.dong4j.zeka.starter.messaging.util.MessagingTypeDetector;
 import lombok.extern.slf4j.Slf4j;
@@ -127,9 +130,20 @@ public class MessagingListenerRegistry implements BeanPostProcessor {
 
             @Override
             public void onError(Throwable ex, MessagingContext context) {
-                // 业务异常消息可能携带 payload，诊断日志仅记录类型和监听配置。
-                log.error("Message handler failed: type={}, topic={}, groupId={}, exceptionType={}",
-                    context.getMessagingType(), context.getTopic(), context.getGroupId(), ex.getClass().getName());
+                UnifiedMessage message = context.getMessage();
+                Object traceId = message.getHeaders().get(TraceConstant.TRACE_ID);
+                if (traceId == null) {
+                    traceId = message.getHeaders().get(TraceConstant.X_TRACE_ID);
+                }
+                // 只从本条消息取关联字段；Kafka header 是字节数组，不读取可能遗留的线程上下文。
+                if (traceId instanceof byte[] bytes) {
+                    traceId = new String(bytes, StandardCharsets.UTF_8);
+                }
+                // 业务异常正文可能携带 payload，诊断日志不输出异常正文或完整 headers。
+                log.error("Message handler failed: type={}, topic={}, groupId={}, messageKey={}, traceId={}, exceptionType={}",
+                    context.getMessagingType(), context.getTopic(), context.getGroupId(),
+                    message.getMessageKey() == null ? null : message.getMessageKey().getKey(),
+                    traceId, ex.getClass().getName());
             }
         };
     }
