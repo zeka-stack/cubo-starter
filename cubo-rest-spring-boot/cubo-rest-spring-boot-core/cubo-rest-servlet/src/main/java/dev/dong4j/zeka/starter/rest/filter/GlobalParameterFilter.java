@@ -2,7 +2,6 @@ package dev.dong4j.zeka.starter.rest.filter;
 
 import org.jetbrains.annotations.NotNull;
 import org.springframework.web.filter.OncePerRequestFilter;
-import org.springframework.web.util.ContentCachingRequestWrapper;
 
 import java.io.IOException;
 import java.util.Collections;
@@ -13,11 +12,11 @@ import java.util.Objects;
 
 import dev.dong4j.zeka.kernel.auth.CurrentUser;
 import dev.dong4j.zeka.kernel.common.exception.LowestException;
-import dev.dong4j.zeka.kernel.web.support.CacheRequestEnhanceWrapper;
 import dev.dong4j.zeka.starter.rest.support.CurrentUserService;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletRequestWrapper;
 import jakarta.servlet.http.HttpServletResponse;
 
 /**
@@ -51,13 +50,12 @@ public class GlobalParameterFilter extends OncePerRequestFilter {
                                  @NotNull HttpServletResponse response,
                                  @NotNull FilterChain filterChain) throws ServletException, IOException {
         CurrentUser user = this.currentUserService.getCurrentUser(request);
-        ContentCachingRequestWrapper cached = request instanceof CacheRequestEnhanceWrapper wrapper
-            ? wrapper.getCachingRequestWrapper() : new ContentCachingRequestWrapper(request);
-        filterChain.doFilter(new TokenRequestWrapper(cached, user), response);
+        // 身份参数注入不读取正文，缓存开关和上传策略统一由入口缓存过滤器控制。
+        filterChain.doFilter(new TokenRequestWrapper(request, user), response);
     }
 
     /** 包装请求，防止通过 parameterMap 或单值读取绕过身份参数覆盖。 */
-    private static class TokenRequestWrapper extends CacheRequestEnhanceWrapper {
+    private static class TokenRequestWrapper extends HttpServletRequestWrapper {
         /** 当前用户参数名。 */
         private static final String CURRENT_USER_ID = "currentUserId";
         /** 当前租户参数名。 */
@@ -68,10 +66,10 @@ public class GlobalParameterFilter extends OncePerRequestFilter {
         /**
          * 保存已验证身份，禁止从包装器内再次解码原始令牌。
          *
-         * @param request 已缓存的请求
+         * @param request 上游请求，保留已有的包装与输入流语义
          * @param user 可信身份，可为空
          */
-        TokenRequestWrapper(ContentCachingRequestWrapper request, CurrentUser user) {
+        TokenRequestWrapper(HttpServletRequest request, CurrentUser user) {
             super(request);
             this.user = user;
         }

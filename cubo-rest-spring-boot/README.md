@@ -35,6 +35,25 @@ Query/Form/DTO 继承 BaseQuery/BaseForm/BaseDTO；使用 Jakarta Validation 和
 
 Servlet 的 `zeka-stack.rest.xss.enable-xss-filter` 默认 true；enable-global-cache-filter、enable-exception-filter 默认 true；enable-global-parameter-filter 默认 false。这些 Servlet 配置不应当作 WebFlux 的同等能力。
 
+### Servlet 请求体缓存上限
+
+`zeka-stack.web.enable-global-cache-filter` 默认 true，`zeka-stack.web.max-cached-body-size` 默认 `1MB`（1 MiB，1,048,576 字节）。需要缓存的请求体超限时直接返回 HTTP 413，不执行后续业务；没有 Content-Length 或声明长度偏小时也检查实际读取量，最多读取上限加一个探测字节。
+
+```yaml
+zeka-stack:
+  web:
+    max-cached-body-size: 1MB
+    ignore-cache-request-url: /large-import/**
+```
+
+容量必须为 1 到 2,147,483,646 字节，可使用 `B`、`KB`、`MB` 单位；无效配置会阻止启动。大 JSON 接口应调整容量或使用现有 Ant 路径排除配置。
+
+multipart 和 `application/x-www-form-urlencoded` 请求不预读正文，交由 Servlet 容器解析；文件上传限制仍由容器的 multipart 配置控制。缓存关闭或路径排除后，参数注入和 XSS 过滤器不会重新创建正文缓存。XSS 的 JSON 正文清洗只作用于已缓存请求，请求头和参数清洗仍生效；身份参数始终来自可信身份服务。
+
+缓存请求支持重复读取，字符串按需解码，不再常驻保存正文的字符串副本。这里限制的是请求体缓存，不改变响应缓存策略。手动创建 `ServletGlobalCacheFilter` 或 `CacheRequestEnhanceWrapper` 的原有构造器也采用 1 MiB 默认上限；使用自定义配置时可调用带字节数参数的构造器。
+
+直接扩展包装器的调用方需注意：`CacheRequestEnhanceWrapper` 的正文字符串通过 `getBodyString()` 获取，不再保留 protected `bodyString` 字段；`XssHttpServletRequestWrapper` 改为普通 `HttpServletRequestWrapper` 装饰器，不再继承缓存包装器。
+
 
 ## 自动配置与扩展
 

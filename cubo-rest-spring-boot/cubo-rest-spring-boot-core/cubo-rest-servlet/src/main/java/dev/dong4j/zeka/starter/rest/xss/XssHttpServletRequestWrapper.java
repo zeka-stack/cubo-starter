@@ -4,9 +4,11 @@ import com.google.common.collect.Sets;
 
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
-import org.springframework.web.util.ContentCachingRequestWrapper;
 
 import java.util.Arrays;
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
@@ -17,6 +19,8 @@ import dev.dong4j.zeka.kernel.common.util.StringUtils;
 import dev.dong4j.zeka.kernel.common.util.WebUtils;
 import dev.dong4j.zeka.kernel.web.support.CacheRequestEnhanceWrapper;
 import jakarta.servlet.ServletInputStream;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletRequestWrapper;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -29,7 +33,7 @@ import lombok.extern.slf4j.Slf4j;
  * @since 1.0.0
  */
 @Slf4j
-public class XssHttpServletRequestWrapper extends CacheRequestEnhanceWrapper {
+public class XssHttpServletRequestWrapper extends HttpServletRequestWrapper {
     /** html过滤 */
     private static final HtmlFilter HTML_FILTER = new HtmlFilter();
 
@@ -51,7 +55,7 @@ public class XssHttpServletRequestWrapper extends CacheRequestEnhanceWrapper {
      * @param request the request
      * @since 1.0.0
      */
-    XssHttpServletRequestWrapper(ContentCachingRequestWrapper request) {
+    XssHttpServletRequestWrapper(HttpServletRequest request) {
         super(request);
     }
 
@@ -63,7 +67,7 @@ public class XssHttpServletRequestWrapper extends CacheRequestEnhanceWrapper {
      */
     @Override
     @SuppressWarnings("checkstyle:ReturnCount")
-    public ServletInputStream getInputStream() {
+    public ServletInputStream getInputStream() throws IOException {
 
         // 为空,直接返回
         if (null == super.getHeader(HttpHeaders.CONTENT_TYPE)) {
@@ -71,12 +75,19 @@ public class XssHttpServletRequestWrapper extends CacheRequestEnhanceWrapper {
         }
 
         // 非 json 类型,直接返回
-        if (!BasicConstant.JSON.equals(MediaType.valueOf(super.getHeader(HttpHeaders.CONTENT_TYPE)).getSubtype())) {
+        String subtype = MediaType.valueOf(super.getHeader(HttpHeaders.CONTENT_TYPE)).getSubtype();
+        if (!BasicConstant.JSON.equals(subtype) && !subtype.endsWith("+json")) {
             return super.getInputStream();
         }
 
+        CacheRequestEnhanceWrapper cached = org.springframework.web.util.WebUtils.getNativeRequest(
+            (HttpServletRequest) getRequest(), CacheRequestEnhanceWrapper.class);
+        // 未启用缓存或已排除的请求只处理参数/请求头，不重新读取无界正文。
+        if (cached == null) {
+            return super.getInputStream();
+        }
         // 为空,直接返回
-        String requestStr = WebUtils.getRequestStr(this.cachingRequestWrapper, this.body);
+        String requestStr = cached.getBodyString();
         if (StringUtils.isBlank(requestStr)) {
             return super.getInputStream();
         }
@@ -84,6 +95,13 @@ public class XssHttpServletRequestWrapper extends CacheRequestEnhanceWrapper {
         requestStr = xssEncode(requestStr);
 
         return WebUtils.getCacheInputStream(requestStr.getBytes(Charsets.UTF_8));
+    }
+
+    /** Reader 与输入流使用同一清洗路径，避免字符读取绕过处理或采用平台编码。 */
+    @Override
+    public BufferedReader getReader() throws IOException {
+        String encoding = getCharacterEncoding();
+        return new BufferedReader(new InputStreamReader(getInputStream(), encoding == null ? "UTF-8" : encoding));
     }
 
     /**
@@ -132,10 +150,11 @@ public class XssHttpServletRequestWrapper extends CacheRequestEnhanceWrapper {
             return null;
         }
 
-        for (int i = 0; i < parameters.length; i++) {
-            parameters[i] = xssEncode(parameters[i]);
+        String[] sanitized = parameters.clone();
+        for (int i = 0; i < sanitized.length; i++) {
+            sanitized[i] = xssEncode(sanitized[i]);
         }
-        return parameters;
+        return sanitized;
     }
 
     /**
@@ -149,7 +168,7 @@ public class XssHttpServletRequestWrapper extends CacheRequestEnhanceWrapper {
         Map<String, String[]> map = new LinkedHashMap<>();
         Map<String, String[]> parameters = super.getParameterMap();
         for (String key : parameters.keySet()) {
-            String[] values = parameters.get(key);
+            String[] values = parameters.get(key).clone();
             for (int i = 0; i < values.length; i++) {
                 values[i] = xssEncode(values[i]);
             }

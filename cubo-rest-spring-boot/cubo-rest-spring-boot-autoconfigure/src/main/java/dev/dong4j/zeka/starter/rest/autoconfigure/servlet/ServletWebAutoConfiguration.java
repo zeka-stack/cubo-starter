@@ -179,7 +179,8 @@ public class ServletWebAutoConfiguration implements WebMvcConfigurer, ZekaAutoCo
     public FilterRegistrationBean<ServletGlobalCacheFilter> servletGlobalCacheFilterFilterRegistrationBean(
         @NotNull WebProperties properties) {
         log.debug("加载 Request & Response Cahce 过滤器 [{}]", ServletGlobalCacheFilter.class);
-        ServletGlobalCacheFilter servletGlobalCacheFilter = new ServletGlobalCacheFilter(properties.getIgnoreCacheRequestUrl());
+        ServletGlobalCacheFilter servletGlobalCacheFilter = new ServletGlobalCacheFilter(properties.getIgnoreCacheRequestUrl(),
+            Math.toIntExact(properties.getMaxCachedBodySize().toBytes()));
         FilterRegistrationBean<ServletGlobalCacheFilter> bean = new FilterRegistrationBean<>(servletGlobalCacheFilter);
         InnerWebUtils.setUrlPatterns(bean, Ordered.HIGHEST_PRECEDENCE);
         return bean;

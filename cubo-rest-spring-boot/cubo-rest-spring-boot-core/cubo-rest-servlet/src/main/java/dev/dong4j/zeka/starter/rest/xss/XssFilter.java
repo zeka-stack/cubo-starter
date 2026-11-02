@@ -1,11 +1,8 @@
 package dev.dong4j.zeka.starter.rest.xss;
 
-import org.springframework.web.util.ContentCachingRequestWrapper;
-
 import java.io.IOException;
 import java.util.List;
 
-import dev.dong4j.zeka.kernel.web.support.CacheRequestEnhanceWrapper;
 import jakarta.servlet.Filter;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.FilterConfig;
@@ -56,13 +53,8 @@ public class XssFilter implements Filter {
         if (this.excludePatterns.stream().anyMatch(path::contains)) {
             chain.doFilter(request, response);
         } else {
-            if (request instanceof CacheRequestEnhanceWrapper) {
-                chain.doFilter(new XssHttpServletRequestWrapper(((CacheRequestEnhanceWrapper) request).getCachingRequestWrapper()),
-                               response);
-            } else {
-                chain.doFilter(new XssHttpServletRequestWrapper(new ContentCachingRequestWrapper((HttpServletRequest) request)),
-                               response);
-            }
+            // 保留身份参数等上游包装；解包会重新暴露客户端伪造的身份参数。
+            chain.doFilter(new XssHttpServletRequestWrapper((HttpServletRequest) request), response);
         }
     }
 
