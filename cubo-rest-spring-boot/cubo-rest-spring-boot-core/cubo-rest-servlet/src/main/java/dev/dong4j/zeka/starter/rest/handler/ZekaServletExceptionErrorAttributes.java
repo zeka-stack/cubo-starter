@@ -26,6 +26,7 @@ import dev.dong4j.zeka.kernel.common.exception.GlobalExceptionHandler;
 import dev.dong4j.zeka.kernel.common.exception.LowestException;
 import dev.dong4j.zeka.kernel.common.util.Exceptions;
 import dev.dong4j.zeka.starter.rest.advice.RestGlobalExceptionHandler;
+import jakarta.servlet.RequestDispatcher;
 import jakarta.servlet.ServletException;
 import lombok.extern.slf4j.Slf4j;
 
@@ -222,13 +223,15 @@ public class ZekaServletExceptionErrorAttributes extends DefaultErrorAttributes 
             errorAttributes.put(R.CODE, resultCode.getCode());
             errorAttributes.put(R.MESSAGE, resultCode.getMessage());
         } else {
-            Integer code = this.getAttribute(webRequest, "javax.servlet.error.status_code");
-            errorAttributes.put(R.CODE, code);
-            try {
-                errorAttributes.put(R.MESSAGE, HttpStatus.valueOf(code).getReasonPhrase());
-            } catch (Exception ex) {
-                errorAttributes.put(R.MESSAGE, this.getAttribute(webRequest, "javax.servlet.error.message"));
+            Integer code = this.getAttribute(webRequest, RequestDispatcher.ERROR_STATUS_CODE);
+            if (code == null) {
+                code = HttpStatus.INTERNAL_SERVER_ERROR.value();
             }
+            errorAttributes.put(R.CODE, code);
+            HttpStatus status = HttpStatus.resolve(code);
+            String message = status != null ? status.getReasonPhrase()
+                : this.getAttribute(webRequest, RequestDispatcher.ERROR_MESSAGE);
+            errorAttributes.put(R.MESSAGE, message != null && !message.isBlank() ? message : "HTTP " + code);
         }
     }
 
@@ -293,10 +296,10 @@ public class ZekaServletExceptionErrorAttributes extends DefaultErrorAttributes 
      * 它能够从请求作用域中获取各种 Servlet 相关的属性信息。
      * <p>
      * 常用的 Servlet 属性：
-     * - javax.servlet.error.status_code：HTTP 状态码
-     * - javax.servlet.error.message：错误消息
-     * - javax.servlet.error.request_uri：请求 URI
-     * - javax.servlet.error.exception：异常对象
+     * - jakarta.servlet.error.status_code：HTTP 状态码
+     * - jakarta.servlet.error.message：错误消息
+     * - jakarta.servlet.error.request_uri：请求 URI
+     * - jakarta.servlet.error.exception：异常对象
      *
      * @param <T>               返回值的泛型参数
      * @param requestAttributes 请求属性对象
@@ -313,18 +316,18 @@ public class ZekaServletExceptionErrorAttributes extends DefaultErrorAttributes 
      * 从请求属性中获取请求路径
      * <p>
      * 该方法从 Servlet 错误属性中提取当前请求的 URI 路径。
-     * 如果无法获取到路径信息，则返回空字符串作为默认值。
+     * 直接访问错误端点时没有容器属性，回退到当前请求 URI。
      * <p>
      * 这个路径信息对于问题排查非常有用，能够帮助开发人员
      * 快速定位出现错误的具体 API 接口。
      *
-     * @param requestAttributes 请求属性对象，包含 Servlet 相关信息
+     * @param webRequest 请求属性对象，包含 Servlet 相关信息
      * @return 请求的 URI 路径，不为 null
      * @since 1.0.0
      */
-    private @NotNull String fetchPath(RequestAttributes requestAttributes) {
-        String path = this.getAttribute(requestAttributes, "javax.servlet.error.request_uri");
-        return path != null ? path : "";
+    private @NotNull String fetchPath(WebRequest webRequest) {
+        String path = this.getAttribute(webRequest, RequestDispatcher.ERROR_REQUEST_URI);
+        return path != null ? path : ((ServletWebRequest) webRequest).getRequest().getRequestURI();
     }
 
     /**

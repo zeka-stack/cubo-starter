@@ -55,6 +55,12 @@ multipart 和 `application/x-www-form-urlencoded` 请求不预读正文，交由
 直接扩展包装器的调用方需注意：`CacheRequestEnhanceWrapper` 的正文字符串通过 `getBodyString()` 获取，不再保留 protected `bodyString` 字段；`XssHttpServletRequestWrapper` 改为普通 `HttpServletRequestWrapper` 装饰器，不再继承缓存包装器。
 
 
+### Servlet 错误分发
+
+Boot 3 的错误属性使用 Jakarta Servlet 标准键。标准容器错误保留原始 HTTP 404/405/500 状态，支持 `server.error.path` 自定义路径；`Accept: text/html` 仍按组件约定返回 JSON。缺少错误属性时回退到 500 和当前请求 URI，不依赖可选的全局异常处理器存在。
+
+生产环境继续返回通用错误信息，不因属性修复回显异常详情。开发错误消息是否出现在响应中仍受 `server.error.include-message` 控制；过滤器主动转发的框架异常继续交给原有 MVC advice 处理。
+
 ## 自动配置与扩展
 
 ServletGlobalExceptionAutoConfiguration 在 Servlet 类路径和 Web 类型满足时装配 ErrorAttributes、错误 Controller / Handler；对应 Bean 有缺失条件。RestTemplate 的默认 Bean 有 MissingBean 条件；HTTP 工厂和其他辅助 Bean 不都可直接替换。
