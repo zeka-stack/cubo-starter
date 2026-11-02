@@ -77,7 +77,7 @@ public class ServletExtendExceptionHandler implements ZekaAutoConfiguration {
      */
     @SuppressWarnings("all")
     @ExceptionHandler(value = CannotAcquireLockException.class)
-    public Result<?> cannotAcquireLockException(HttpServletRequest req, NumberFormatException e) {
+    public Result<?> cannotAcquireLockException(HttpServletRequest req, CannotAcquireLockException e) {
         log.error("死锁异常：{}，为了避免锁表，请使用'select * from information_schema.INNODB_TRX' 如果锁表了，快速kill 某个trx_mysql_thread_id，以解除锁表",
                   e.getMessage());
         return GlobalExceptionHandler.result(e, req, "锁表异常！请检查管理员处理！");
