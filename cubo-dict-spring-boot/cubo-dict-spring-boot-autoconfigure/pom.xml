@@ -14,6 +14,17 @@
     <name>Cubo Dict Spring Boot Autoconfigure</name>
 
     <dependencies>
+        <!-- 装配回归只补齐业务端提供的 MyBatis 类型，不连接数据库。 -->
+        <dependency>
+            <groupId>dev.dong4j</groupId>
+            <artifactId>cubo-mybatis-spring-boot-core</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.baomidou</groupId>
+            <artifactId>mybatis-plus-spring</artifactId>
+            <scope>test</scope>
+        </dependency>
         <dependency>
             <groupId>dev.dong4j</groupId>
             <artifactId>blen-kernel-autoconfigure</artifactId>

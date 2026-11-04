@@ -29,7 +29,7 @@ zeka-stack:
     cache-refresh-delay: 100
 ```
 
-DictProperties 中 enable-cache / preload-cache 默认为 true，cache-type 默认 MEMORY，cache-expire-time 为 3600 秒，cache-refresh-delay 为 100ms。当前自动配置的缓存和预热条件没有 matchIfMissing，因此要显式配置 cache-type 和 preload-cache。enable-cache 字段本身不负责选择缓存 Bean；禁用缓存选 cache-type: none。没有 table-prefix 或一致性检查间隔配置。
+DictProperties 中 enable-cache / preload-cache 默认为 true，cache-type 默认 MEMORY，cache-expire-time 为 3600 秒，cache-refresh-delay 为 100ms。未配置 cache-type 时创建内存缓存，未配置 preload-cache 时默认注册启动预热器；可用 preload-cache: false 关闭启动查询。cache-type: none 使用无缓存实现，预热器会跳过查询。enable-cache 字段本身不负责选择缓存 Bean；禁用缓存选 cache-type: none。没有 table-prefix 或一致性检查间隔配置。
 
 ## 在业务中复用
 
@@ -70,6 +70,6 @@ public class BusinessDictionaryQuery {
 
 ## 扩展与限制
 
-DictAutoConfiguration 在缺少对应 Bean 时提供 DictionaryService、DictionaryCache、DictionaryEventListener 和（条件启用时）DictionaryCachePreloader；需要自定义时实现相应接口，按具体条件覆盖。MemoryDictionaryCache / NoOpDictionaryCache 由显式 cache-type 选择。
+DictAutoConfiguration 在缺少对应 Bean 时提供 DictionaryService、DictionaryCache、DictionaryEventListener 和（条件启用时）DictionaryCachePreloader；需要自定义时实现相应接口，按具体条件覆盖。默认缓存为 MemoryDictionaryCache，显式 cache-type: none 选择 NoOpDictionaryCache，业务自定义缓存优先生效。
 
 不要将 tenantId / clientId 字段存在当成自动租户隔离保证；按实际查询和安全上下文验证。不假定内存缓存自动跨节点一致，跨节点刷新需要独立方案。

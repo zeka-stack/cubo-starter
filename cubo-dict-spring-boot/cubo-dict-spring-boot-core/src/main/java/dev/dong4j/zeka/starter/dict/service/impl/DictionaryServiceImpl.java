@@ -9,7 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 
 import dev.dong4j.zeka.starter.dict.cache.DictionaryCache;
 import dev.dong4j.zeka.starter.dict.dao.DictionaryTypeMapper;

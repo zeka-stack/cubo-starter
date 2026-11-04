@@ -46,7 +46,7 @@ license: MIT
 
 `zeka-stack.dict.enabled` 默认条件启用。属性类默认 enable-cache=true、preload-cache=true、cache-type=memory、cache-expire-time=3600 秒、cache-refresh-delay=100ms。
 
-**当前装配条件差异：** cache-type 与 preload-cache 的 Bean 条件没有 matchIfMissing，因此必须在 YAML 中显式写 cache-type: memory 和 preload-cache: true 才能依赖对应默认装配。enable-cache 虽有字段，不是切换缓存 Bean 的条件；禁用缓存选择 cache-type: none。没有 table-prefix / consistency-check 等属性。
+未配置 cache-type 时默认装配内存缓存，未配置 preload-cache 时默认注册启动预热器；preload-cache: false 关闭启动查询。cache-type: none 装配无缓存实现，预热器运行时跳过查询。业务自定义 DictionaryCache 优先，不重复创建默认缓存。enable-cache 虽有字段，不是切换缓存 Bean 的条件；禁用缓存选择 cache-type: none。没有 table-prefix / consistency-check 等属性。
 
 ```yaml
 zeka-stack:
@@ -60,7 +60,7 @@ zeka-stack:
 
 ## 自动装配与自定义
 
-DictAutoConfiguration：DictionaryService（缺失时）、DictionaryCache（cache-type=memory/none 且缺失时）、DictionaryEventListener（缺失时）、DictionaryCachePreloader（preload-cache=true 且缺失时）。可按这些条件提供自定义服务或缓存，不重复注册组件 Controller，不通过虚构表前缀修改实际表名。
+DictAutoConfiguration：DictionaryService（缺失时）、DictionaryCache（默认 memory，或显式 memory/none，业务 Bean 优先）、DictionaryEventListener（缺失时）、DictionaryCachePreloader（未配置 preload-cache 或显式 true，且缺失时）。可按这些条件提供自定义服务或缓存，不重复注册组件 Controller，不通过虚构表前缀修改实际表名。
 
 ## 不要这样做
 

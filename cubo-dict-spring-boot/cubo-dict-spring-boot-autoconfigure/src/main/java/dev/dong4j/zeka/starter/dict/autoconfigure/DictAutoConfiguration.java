@@ -62,14 +62,14 @@ public class DictAutoConfiguration implements ZekaAutoConfiguration {
 
     /**
      * 创建内存缓存实现
-     * <p> 当配置项 zeka-stack.dict.cache-type 的值为 "memory" 时, 创建并返回一个内存缓存实例.
+     * <p> 未配置 cache-type 或值为 "memory" 时创建内存缓存，与属性类的默认值一致。
      *
      * @param properties 字典配置属性
      * @return 内存缓存接口实现
      */
     @Bean
     @ConditionalOnMissingBean
-    @ConditionalOnProperty(prefix = "zeka-stack.dict", name = "cache-type", havingValue = "memory")
+    @ConditionalOnProperty(prefix = "zeka-stack.dict", name = "cache-type", havingValue = "memory", matchIfMissing = true)
     public DictionaryCache memoryDictionaryCache(DictProperties properties) {
         return new MemoryDictionaryCache(properties.getCacheExpireTime());
     }
@@ -105,7 +105,7 @@ public class DictAutoConfiguration implements ZekaAutoConfiguration {
 
     /**
      * 创建字典缓存预热器 Bean
-     * <p> 仅当配置项 zeka-stack.dict.preload-cache 设置为 true 时创建该 Bean,
+     * <p> 未配置 preload-cache 或显式设为 true 时创建该 Bean,
      * 用于在应用启动时预加载字典缓存数据.
      *
      * @param dictionaryService 字典服务, 用于获取字典数据
@@ -114,7 +114,7 @@ public class DictAutoConfiguration implements ZekaAutoConfiguration {
      */
     @Bean
     @ConditionalOnMissingBean
-    @ConditionalOnProperty(prefix = "zeka-stack.dict", name = "preload-cache", havingValue = "true")
+    @ConditionalOnProperty(prefix = "zeka-stack.dict", name = "preload-cache", havingValue = "true", matchIfMissing = true)
     public DictionaryCachePreloader dictionaryCachePreloader(DictionaryService dictionaryService,
                                                              DictionaryCache dictionaryCache) {
         return new DictionaryCachePreloader(dictionaryService, dictionaryCache);
