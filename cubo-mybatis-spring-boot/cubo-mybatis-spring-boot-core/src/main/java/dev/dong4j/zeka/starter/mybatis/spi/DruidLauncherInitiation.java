@@ -88,22 +88,22 @@ public class DruidLauncherInitiation implements LauncherInitiation {
             // 打开PSCache,并且指定每个连接上PSCache的大小
             .put(ConfigKey.DruidConfigKey.POOLPREPAREDSTATEMENTS, ConfigDefaultValue.TRUE)
             .put(ConfigKey.DruidConfigKey.MAXPOOLPREPAREDSTATEMENTPERCONNECTIONSIZE, 20)
-            // 配置监控统计拦截的filters,去掉后监控界面sql无法统计,'wall'用于防火墙
-            .put(ConfigKey.DruidConfigKey.FILTERS, "stat,wall,slf4j")
+            // 使用 Spring 管理的过滤器，确保 WallConfig 属性和业务 Bean 进入实际连接池。
+            .put("spring.datasource.druid.filter.stat.enabled", ConfigDefaultValue.TRUE)
+            .put("spring.datasource.druid.filter.wall.enabled", ConfigDefaultValue.TRUE)
+            .put("spring.datasource.druid.filter.slf4j.enabled", ConfigDefaultValue.TRUE)
             // 通过 connectProperties 属性来打开mergeSql功能, 慢SQL记录
             .put(ConfigKey.DruidConfigKey.CONNECTIONPROPERTIES, "druid.stat.mergeSql=true;druid.stat.slowSqlMillis=5000")
             .put(ConfigKey.DruidConfigKey.USUEGLOBALDATASOURCESTAT, ConfigDefaultValue.TRUE)
             .put(ConfigKey.DruidConfigKey.WEB_FILTER, ConfigDefaultValue.TRUE)
             .put(ConfigKey.DruidConfigKey.WEB_FILTER_URL_PATTERN, "/*")
             .put(ConfigKey.DruidConfigKey.WEB_FILTER_EXCLUSIONS, "*.js,*.gif,*.jpg,*.bmp,*.png,*.css,*.ico,/druid/*")
-            .put(ConfigKey.DruidConfigKey.STAT, ConfigDefaultValue.TRUE)
+            .put(ConfigKey.DruidConfigKey.STAT, ConfigDefaultValue.FALSE)
             .put(ConfigKey.DruidConfigKey.STAT_URL_PATTERN, "/druid/*")
             .put(ConfigKey.DruidConfigKey.STAT_ALLOW, NetUtils.getLocalHost())
             .put(ConfigKey.DruidConfigKey.STAT_DENY, "")
             // 禁用HTML页面上的“Reset All”功能
-            .put(ConfigKey.DruidConfigKey.STAT_RESET, ConfigDefaultValue.FALSE)
-            .put(ConfigKey.DruidConfigKey.STAT_USERNAME, "zeka.stack")
-            .put(ConfigKey.DruidConfigKey.STAT_PASSWORD, "zeka@stack");
+            .put(ConfigKey.DruidConfigKey.STAT_RESET, ConfigDefaultValue.FALSE);
 
     }
 

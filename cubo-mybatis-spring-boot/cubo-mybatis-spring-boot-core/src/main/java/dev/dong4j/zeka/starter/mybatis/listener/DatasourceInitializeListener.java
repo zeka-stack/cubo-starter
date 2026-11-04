@@ -50,7 +50,7 @@ public class DatasourceInitializeListener implements ZekaApplicationListener {
     /** MYBATISPLUS_AUTOCONFIGURATION */
     public static final String MYBATISPLUS_AUTOCONFIGURATION = "com.baomidou.mybatisplus.autoconfigure.MybatisPlusAutoConfiguration";
     /** DRUIDDATASOURCE_AUTOCONFIGURE */
-    public static final String DRUIDDATASOURCE_AUTOCONFIGURE = "com.alibaba.druid.spring.boot.autoconfigure.DruidDataSourceAutoConfigure";
+    public static final String DRUIDDATASOURCE_AUTOCONFIGURE = "com.alibaba.druid.spring.boot3.autoconfigure.DruidDataSourceAutoConfigure";
     /** MYBATIS_AUTOCONFIGURATION */
     public static final String MYBATIS_AUTOCONFIGURATION = "dev.dong4j.zeka.starter.mybatis.autoconfigure.MybatisAutoConfiguration";
     /** Inited */

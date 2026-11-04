@@ -10,7 +10,7 @@ published: 2022.04.11
 
 关系数据库 CRUD、分页、字段填充和 MyBatis 增强。
 
-当前入口 `cubo-mybatis-spring-boot-starter` 直接依赖：`cubo-mybatis-spring-boot-autoconfigure`, `cubo-mybatis-spring-boot-core`, `mybatis-plus-spring-boot3-starter`, `druid-spring-boot-starter`。底层实现通过 starter 传递引入，不重复手动拼装。
+当前入口 `cubo-mybatis-spring-boot-starter` 直接依赖：`cubo-mybatis-spring-boot-autoconfigure`, `cubo-mybatis-spring-boot-core`, `mybatis-plus-spring-boot3-starter`, `druid-spring-boot-3-starter`。底层实现通过 starter 传递引入，不重复手动拼装。
 
 
 ## Starter 选型
@@ -41,6 +41,29 @@ PO 依表结构选 BasePO（id）、BaseWithTimePO（id + 时间）、BaseWithLo
 `enable-sql-explain-interceptor` 默认 true，全环境启用 `BlockAttackInnerInterceptor`，阻止遗漏 WHERE 的 UPDATE/DELETE。整表维护可显式设置 `zeka-stack.mybatis.enable-sql-explain-interceptor=false`；它仅关闭框架默认 Bean，业务自行注册的拦截器仍会加入执行链。带业务条件的更新、删除不受影响，但条件写错或范围过大仍需业务保证。此保护仅覆盖经过该 MyBatis Plus 拦截链的 SQL，不覆盖原生 JDBC、数据库脚本或 TRUNCATE。
 
 `enable-illegal-sql-interceptor` 仍默认 false，且受非生产 Profile 约束。`enable-sensitive` 是自动配置条件常量，默认启用敏感字段拦截；sensitive-key 通过受控配置提供，不把源码默认值当生产密钥。
+
+### Druid Boot 3 接入与默认策略
+
+BOM 将 `druid-spring-boot-3-starter` 和核心 `druid` 对齐为 1.2.27，自动配置包改为 `com.alibaba.druid.spring.boot3.autoconfigure`，监控 Servlet 使用 Jakarta。直接引用旧 Boot 2 自动配置类的业务代码需要同步迁移。
+
+正式 Launcher 的默认属性启用 Spring 管理的 stat、wall、slf4j 过滤器；Wall 默认拒绝多语句，普通单语句 SQL 可正常执行。业务原生属性 `spring.datasource.druid.filter.wall.config.multi-statement-allow=true` 可显式放行。已有 `spring.datasource.druid.filters` 简写仍保留，业务配置优先于 Launcher 默认值。
+
+监控页面 `spring.datasource.druid.stat-view-servlet.enabled` 默认 false，不再提供固定登录账号或密码；页面关闭时去广告过滤器也不注册。SQL 统计和 WebStatFilter 的采集沿用既有默认，与页面暴露分别控制。显式开启页面后，认证、allow/deny 或网关访问控制由业务配置决定，开启开关本身不保证页面受保护。
+
+```yaml
+spring:
+  datasource:
+    druid:
+      filter:
+        wall:
+          enabled: true
+          config:
+            multi-statement-allow: false
+      stat-view-servlet:
+        enabled: false
+```
+
+业务 `DataSource`、`WallConfig`、`WallFilter` Bean 优先；自定义数据源不会被框架替换或强行注入 Druid 过滤器。`filter.wall.enabled=false` 关闭默认 WallFilter，但显式 filters 中的 wall 或业务自行注册的 WallFilter 仍由业务控制。不要依赖原来自动暴露的监控页面或固定凭据。
 
 
 ## 自动配置与扩展

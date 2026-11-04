@@ -1,12 +1,15 @@
 package dev.dong4j.zeka.starter.mybatis.autoconfigure;
 
-import com.alibaba.druid.spring.boot.autoconfigure.DruidDataSourceAutoConfigure;
-import com.alibaba.druid.spring.boot.autoconfigure.properties.DruidStatProperties;
+import com.alibaba.druid.spring.boot3.autoconfigure.DruidDataSourceAutoConfigure;
+import com.alibaba.druid.spring.boot3.autoconfigure.properties.DruidStatProperties;
 import com.alibaba.druid.util.Utils;
 import com.alibaba.druid.wall.WallConfig;
 
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
@@ -24,7 +27,7 @@ import lombok.extern.slf4j.Slf4j;
  * Druid 数据源自动配置类
  * <p>
  * 该配置类主要用于自动配置 Druid 数据源相关功能，包括：
- * 1. 配置 SQL 防火墙规则，允许执行多条语句
+ * 1. 配置 SQL 防火墙默认规则，并保留业务属性与 Bean 定制入口
  * 2. 移除 Druid 监控页面底部的广告信息
  * 3. 提供 Druid 相关的 Bean 配置
  * <p>
@@ -37,7 +40,7 @@ import lombok.extern.slf4j.Slf4j;
  * @since 1.0.0
  */
 @Slf4j
-@AutoConfiguration
+@AutoConfiguration(before = DruidDataSourceAutoConfigure.class)
 @ConditionalOnClass(value = {DruidDataSourceAutoConfigure.class, DruidStatProperties.class, Filter.class})
 @EnableConfigurationProperties(DruidStatProperties.class)
 public class DruidAutoConfiguration implements ZekaAutoConfiguration {
@@ -51,18 +54,21 @@ public class DruidAutoConfiguration implements ZekaAutoConfiguration {
      * <p>
      * 该方法创建并配置 WallConfig 对象，用于设置 SQL 防火墙的安全规则。
      * 主要配置包括：
-     * - 允许一次执行多条 SQL 语句
+     * - 默认禁止一次执行多条 SQL 语句，业务可通过原生配置显式放开
      * - 允许执行非基础语句（如存储过程调用等）
      *
      * @return WallConfig 防火墙配置对象
      * @since 1.0.0
      */
     @Bean
+    @ConditionalOnMissingBean(WallConfig.class)
+    @ConditionalOnProperty(prefix = "spring.datasource.druid.filter.wall", name = "enabled", havingValue = "true")
+    @ConfigurationProperties("spring.datasource.druid.filter.wall.config")
     public WallConfig wallConfig() {
         WallConfig wallConfig = new WallConfig();
-        // 允许一次执行多条语句
-        wallConfig.setMultiStatementAllow(true);
-        // 允许一次执行多条语句
+        // 保守默认值由原生属性绑定覆盖，自定义 WallConfig 则完全由业务负责。
+        wallConfig.setMultiStatementAllow(false);
+        // 保留已有非基础语句兼容策略，不在此项额外收紧存储过程等用法。
         wallConfig.setNoneBaseStatementAllow(true);
         return wallConfig;
     }
@@ -84,6 +90,8 @@ public class DruidAutoConfiguration implements ZekaAutoConfiguration {
      * @since 1.0.0
      */
     @Bean
+    @ConditionalOnProperty(prefix = "spring.datasource.druid.stat-view-servlet", name = "enabled", havingValue = "true")
+    @ConditionalOnMissingBean(name = "removeDruidAdFilterRegistrationBean")
     public FilterRegistrationBean<Filter> removeDruidAdFilterRegistrationBean(DruidStatProperties properties) {
         log.debug("加载 Druid 去广告过滤器 [{dev.dong4j.zeka.starter.mybatis.autoconfigure.DruidAutoConfiguration"
                   + ".removeDruidAdFilterRegistrationBean]");
