@@ -50,6 +50,8 @@ Servlet 的 `zeka-stack.rest.xss.enable-xss-filter` 默认 true；enable-global-
 
 ## 自动装配与自定义
 
+错误详情由 `zeka-stack.web.error.include-details` 控制，默认 false。只有显式 local/dev 加显式 true 才提供开发诊断；生产、测试、预演、默认和未知环境不能开启。环境识别支持 `prod,mysql` 及 `production`，冲突部署环境报错，原始 profiles 保留。内置异常响应不整包回显请求头或参数，业务错误码及原有 traceId 契约保留。手动构造 ErrorAttributes 时使用 `ConfigKit.isErrorDetailsEnabled(environment)` 计算诊断布尔值。
+
 ServletGlobalExceptionAutoConfiguration 在 Servlet 类路径和 Web 类型满足时装配 ErrorAttributes、错误 Controller / Handler；对应 Bean 有缺失条件。RestTemplate 的默认 Bean 有 MissingBean 条件；HTTP 工厂和其他辅助 Bean 不都可直接替换。
 
 Reactive 使用 WebfluxGlobalExceptionAutoConfiguration / WebFluxAutoConfiguration，装配对应 ErrorAttributes 与 ErrorWebExceptionHandler；不得注册 Servlet Advice / Filter 代替。

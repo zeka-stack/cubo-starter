@@ -14,6 +14,12 @@
     <name>Cubo Rest Spring Boot Reactive</name>
 
     <dependencies>
+        <!-- 共享诊断 DTO 的公开签名包含 Servlet 类型，回归测试补齐此类路径。 -->
+        <dependency>
+            <groupId>jakarta.servlet</groupId>
+            <artifactId>jakarta.servlet-api</artifactId>
+            <scope>test</scope>
+        </dependency>
         <dependency>
             <groupId>dev.dong4j</groupId>
             <artifactId>cubo-rest-common</artifactId>

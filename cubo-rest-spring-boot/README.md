@@ -59,7 +59,27 @@ multipart 和 `application/x-www-form-urlencoded` 请求不预读正文，交由
 
 Boot 3 的错误属性使用 Jakarta Servlet 标准键。标准容器错误保留原始 HTTP 404/405/500 状态，支持 `server.error.path` 自定义路径；`Accept: text/html` 仍按组件约定返回 JSON。缺少错误属性时回退到 500 和当前请求 URI，不依赖可选的全局异常处理器存在。
 
-生产环境继续返回通用错误信息，不因属性修复回显异常详情。开发错误消息是否出现在响应中仍受 `server.error.include-message` 控制；过滤器主动转发的框架异常继续交给原有 MVC advice 处理。
+生产环境继续返回通用错误信息。显式开发诊断启用后，Servlet 错误消息是否输出仍受 `server.error.include-message` 控制；过滤器主动转发的框架异常继续交给原有 MVC advice 处理。
+
+### 错误诊断开关
+
+`zeka-stack.web.error.include-details` 默认 false，Servlet 与 Reactive 共用该策略。只有显式激活 `local` 或 `dev` 且开关为 true 时返回开发诊断；生产、测试、预演、默认或未知环境即使设为 true 也不会开启。支持 `prod,mysql` 等环境加功能 profiles，以及 `production` 别名；多个不同部署环境同时激活时报错，原始 Spring profiles 保留。
+
+```yaml
+spring:
+  profiles:
+    active: dev
+zeka-stack:
+  web:
+    error:
+      include-details: true
+```
+
+内置异常响应不再整包回显请求头和参数，Reactive 错误消息中的路径也不包含查询串。业务错误码、公开业务消息及原有 traceId 能力保持；Reactive 保留 `S.G-` 错误码前缀和原有 HTTP 200 响应约定。关闭响应详情后，服务端仍记录原始异常用于诊断。
+
+手动构造 ErrorAttributes 时，诊断布尔值应使用 `ConfigKit.isErrorDetailsEnabled(environment)` 计算；自动配置使用所属应用上下文计算，不依赖全局 ConfigKit 初始化顺序。常规 MVC advice 沿用框架 ConfigKit 的初始化生命周期。
+
+这是兼容性变化：原先开发环境自动返回详情的调用方需要显式开启。开发诊断不是自动清洗业务消息或异常正文的机制；业务方仍需控制其主动写入公开错误消息的内容。
 
 ## 自动配置与扩展
 

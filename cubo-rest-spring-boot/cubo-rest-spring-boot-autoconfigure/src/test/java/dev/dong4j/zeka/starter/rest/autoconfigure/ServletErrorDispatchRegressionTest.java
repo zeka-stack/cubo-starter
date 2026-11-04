@@ -49,6 +49,8 @@ class ServletErrorDispatchRegressionTest {
                 "server.address", "127.0.0.1",
                 "server.error.path", errorPath,
                 "server.error.include-message", "always",
+                "spring.profiles.active", "dev",
+                "zeka-stack.web.error.include-details", "true",
                 "spring.web.resources.add-mappings", "false")));
             context.register(TestConfiguration.class);
             context.refresh();

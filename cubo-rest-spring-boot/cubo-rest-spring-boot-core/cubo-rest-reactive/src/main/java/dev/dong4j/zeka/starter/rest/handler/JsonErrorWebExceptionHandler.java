@@ -10,10 +10,9 @@ import org.springframework.boot.autoconfigure.web.reactive.error.DefaultErrorWeb
 import org.springframework.boot.web.error.ErrorAttributeOptions;
 import org.springframework.boot.web.reactive.error.ErrorAttributes;
 import org.springframework.context.ApplicationContext;
-import org.springframework.http.HttpHeaders;
+import org.springframework.core.env.Environment;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.http.server.reactive.ServerHttpRequest;
 import org.springframework.web.reactive.function.BodyInserters;
 import org.springframework.web.reactive.function.server.RequestPredicates;
 import org.springframework.web.reactive.function.server.RouterFunction;
@@ -31,7 +30,6 @@ import dev.dong4j.zeka.kernel.common.api.BaseCodes;
 import dev.dong4j.zeka.kernel.common.api.R;
 import dev.dong4j.zeka.kernel.common.context.GlobalContext;
 import dev.dong4j.zeka.kernel.common.context.Trace;
-import dev.dong4j.zeka.kernel.common.enums.ZekaEnv;
 import dev.dong4j.zeka.kernel.common.exception.ExceptionInfo;
 import dev.dong4j.zeka.kernel.common.exception.GlobalExceptionHandler;
 import dev.dong4j.zeka.kernel.common.exception.LowestException;
@@ -53,7 +51,7 @@ import reactor.core.publisher.Mono;
  * 2. 区分开发环境和生产环境，提供不同详细程度的错误信息
  * 3. 特殊处理网关相关异常（如路由不存在、服务不可用等）
  * 4. 自动添加链路追踪 ID，便于问题排查
- * 5. 记录详细的请求信息，包括路径、参数、请求头等
+ * 5. 保留异常定位信息，错误响应不整包复制请求头、参数或查询串
  * <p>
  * 支持的异常类型：
  * - {@link LowestException}：框架自定义异常，直接返回异常中的错误码和消息
@@ -74,8 +72,8 @@ import reactor.core.publisher.Mono;
  * ```
  * <p>
  * 环境差异：
- * - 生产环境：只返回通用的服务器繁忙提示，保护系统内部信息
- * - 开发环境：返回详细的异常信息和请求上下文，便于调试
+ * - 默认配置：保留公开业务错误或通用内部错误，保护系统内部信息
+ * - 显式开发诊断：返回定位信息，不整包复制原始请求数据
  * <p>
  * 设计特点：
  * - 基于 Spring WebFlux 反应式编程模型
@@ -98,6 +96,8 @@ import reactor.core.publisher.Mono;
 public class JsonErrorWebExceptionHandler extends DefaultErrorWebExceptionHandler {
     /** 能找到路由配置, 但是对应的服务不存在 */
     private static final String GATEWAY_NOTFOUNDEXCEPTION = "org.springframework.cloud.gateway.support.NotFoundException";
+    /** 诊断权限使用所属应用上下文，避免全局静态环境未初始化或属于其他上下文。 */
+    private final Environment environment;
 
     /**
      * 构造函数，初始化 JSON 异常处理器
@@ -117,6 +117,7 @@ public class JsonErrorWebExceptionHandler extends DefaultErrorWebExceptionHandle
                                         ErrorProperties errorProperties,
                                         ApplicationContext applicationContext) {
         super(errorAttributes, resourceProperties, errorProperties, applicationContext);
+        this.environment = applicationContext.getEnvironment();
     }
 
     /**
@@ -202,6 +203,15 @@ public class JsonErrorWebExceptionHandler extends DefaultErrorWebExceptionHandle
     @NotNull
     private Map<String, Object> response(ServerRequest request, @NotNull Map<String, Object> map) {
         Throwable error = super.getError(request);
+        if (!ConfigKit.isErrorDetailsEnabled(this.environment)) {
+            if (error instanceof LowestException lowestException) {
+                map.put(R.CODE, lowestException.getResultCode().getCode());
+                map.put(R.MESSAGE, lowestException.getMessage());
+                map.put(R.SUCCESS, false);
+                return map;
+            }
+            return response(map);
+        }
         String errorMessage = buildMessage(request, error);
         map.put(R.CODE, request.attribute(R.CODE).orElse(HttpStatus.SERVICE_UNAVAILABLE.value()));
         map.put(R.MESSAGE, errorMessage);
@@ -209,31 +219,17 @@ public class JsonErrorWebExceptionHandler extends DefaultErrorWebExceptionHandle
 
         if (error instanceof LowestException lowestException) {
             // 捕获自定义异常
-            map.put(R.CODE, lowestException.getResultCode());
+            map.put(R.CODE, lowestException.getResultCode().getCode());
             map.put(R.MESSAGE, lowestException.getMessage());
-            errorMessage = lowestException.getMessage();
         } else if (GATEWAY_NOTFOUNDEXCEPTION.equals(error.getClass().getName())) {
             // 能找到路由配置, 但是对应的服务不存在 (未在注册中心找到服务)
             map.put(R.CODE, BaseCodes.GATEWAY_NOT_FUND_INSTANCES_ERROR.getCode());
             map.put(R.MESSAGE, BaseCodes.GATEWAY_NOT_FUND_INSTANCES_ERROR.getMessage());
-            errorMessage = BaseCodes.GATEWAY_NOT_FUND_INSTANCES_ERROR.getMessage();
         } else if (error instanceof ResponseStatusException exception) {
             // 路由配置不正确, 导致直接调用 gateway 的 rest 接口, 而 gateway 根本没有这个接口
             map.put(R.CODE, BaseCodes.GATEWAY_ROUTER_ERROR.getCode());
             map.put(R.MESSAGE, BaseCodes.GATEWAY_ROUTER_ERROR.getMessage() + ": " + exception.getMessage());
-            errorMessage = BaseCodes.GATEWAY_ROUTER_ERROR.getMessage() + ": " + exception.getMessage();
         }
-
-        // 日志输出真实的错误信息,
-        if (ZekaEnv.PROD.equals(ConfigKit.getEnv())) {
-            log.error("code: [{}], errorMessage: [{}]", map.get(R.CODE), errorMessage);
-            map.put(R.CODE, BaseCodes.SERVER_BUSY.getCode());
-            map.put(R.MESSAGE, BaseCodes.SERVER_BUSY.getMessage());
-            return map;
-        }
-
-        ServerHttpRequest serverHttpRequest = request.exchange().getRequest();
-        HttpHeaders httpHeaders = serverHttpRequest.getHeaders();
 
         ExceptionInfo exceptionEntity = new ExceptionInfo();
         exceptionEntity.setExceptionClass(error.getClass().getName());
@@ -246,8 +242,7 @@ public class JsonErrorWebExceptionHandler extends DefaultErrorWebExceptionHandle
             hostName = inetSocketAddress.get().getHostName();
         }
         exceptionEntity.setRemoteAddr(hostName);
-        exceptionEntity.setParams(serverHttpRequest.getQueryParams().toSingleValueMap());
-        exceptionEntity.setHeaders(httpHeaders.toSingleValueMap());
+        // URI 查询串及原始请求头、参数都不进入诊断响应。
         exceptionEntity.setHyperlink(GlobalExceptionHandler.buildErrorLink());
         map.put(R.EXTEND, exceptionEntity);
         map.put(R.DATA, Collections.emptyMap());
@@ -273,7 +268,7 @@ public class JsonErrorWebExceptionHandler extends DefaultErrorWebExceptionHandle
         StringBuilder message = new StringBuilder("Failed to handle request [");
         message.append(request.method().name());
         message.append(" ");
-        message.append(request.uri());
+        message.append(request.path());
         message.append("]");
         if (ex != null) {
             message.append(": ");
@@ -323,6 +318,11 @@ public class JsonErrorWebExceptionHandler extends DefaultErrorWebExceptionHandle
         Map<String, Object> error = this.getErrorAttributes(request, includeStackTrace);
         error.put(R.CODE, "S.G-" + error.get(R.CODE));
         log.error("router: [{}] \n{}", GlobalContext.get(ReactiveConstants.GATEWAY_ROUTER), Jsons.toJson(error, true));
+        Throwable failure = this.getError(request);
+        // 业务异常自带日志协议，仅为未预期异常附加原始堆栈。
+        if (!(failure instanceof LowestException)) {
+            log.error("Reactive request failed: [{}]", request.path(), failure);
+        }
         // 修改 http 状态为 200, 使用 body 判断请求是否成功
         return ServerResponse.status(200)
             .contentType(MediaType.APPLICATION_JSON)

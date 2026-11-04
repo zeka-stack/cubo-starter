@@ -9,7 +9,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplicat
 import org.springframework.boot.autoconfigure.condition.SearchStrategy;
 import org.springframework.boot.autoconfigure.web.ServerProperties;
 import org.springframework.boot.autoconfigure.web.WebProperties;
-import org.springframework.boot.autoconfigure.web.reactive.WebFluxAutoConfiguration;
+import org.springframework.boot.autoconfigure.web.reactive.error.ErrorWebFluxAutoConfiguration;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.web.reactive.error.DefaultErrorAttributes;
 import org.springframework.boot.web.reactive.error.ErrorAttributes;
@@ -17,8 +17,8 @@ import org.springframework.boot.web.reactive.error.ErrorWebExceptionHandler;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.core.annotation.Order;
+import org.springframework.core.env.Environment;
 import org.springframework.http.codec.ServerCodecConfigurer;
-import org.springframework.http.codec.support.DefaultServerCodecConfigurer;
 import org.springframework.web.reactive.config.WebFluxConfigurer;
 import org.springframework.web.reactive.result.view.ViewResolver;
 
@@ -59,8 +59,8 @@ import lombok.extern.slf4j.Slf4j;
  * 4. @ConditionalOnMissingBean：避免与用户自定义的 Bean 冲突
  * <p>
  * 加载顺序：
- * 通过 @AutoConfiguration(before = WebFluxAutoConfiguration.class) 确保
- * 在 Spring Boot 的 WebFlux 自动配置之前加载，保证配置的优先级。
+ * 在 Boot 默认错误配置之前提供错误组件，复用 WebFlux 注册的编解码器，
+ * 避免重复声明默认编解码器，又能保留自定义错误处理的优先级。
  * <p>
  * 异常处理优先级：
  * 通过 @Order(-2) 设置高优先级，确保自定义的异常处理器
@@ -88,7 +88,7 @@ import lombok.extern.slf4j.Slf4j;
  */
 @Slf4j
 @ConditionalOnClass(value = {WebFluxConfigurer.class, ZekaWebfluxExceptionErrorAttributes.class})
-@AutoConfiguration(before = WebFluxAutoConfiguration.class)
+@AutoConfiguration(before = ErrorWebFluxAutoConfiguration.class)
 @ConditionalOnEnabled(value = RestProperties.PREFIX)
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.REACTIVE)
 @EnableConfigurationProperties(value = {ServerProperties.class, WebProperties.class})
@@ -139,24 +139,14 @@ public class WebfluxGlobalExceptionAutoConfiguration implements ZekaAutoConfigur
     }
 
     /**
-     * 注册默认的服务器编解码器配置
-     * <p>
-     * 该方法会在系统中没有其他 ServerCodecConfigurer Bean 时提供一个默认实现。
-     * 编解码器配置用于处理 WebFlux 中 HTTP 请求和响应的数据转换，
-     * 支持 JSON、XML、表单数据等多种数据格式。
-     * <p>
-     * 功能特点：
-     * - 支持多种数据格式的编解码
-     * - 与 WebFlux 的响应式流处理机制集成
-     * - 可以被用户自定义的配置覆盖
+     * 获取当前错误处理器使用的 WebFlux 编解码器。
+     * <p>编码器 Bean 由 WebFlux 基础配置提供，本配置只复用，避免条件先行判定造成 Bean 重名。
      *
-     * @return 默认的服务器编解码器配置实例
+     * @return WebFlux 提供的编解码器实例
      * @since 1.0.0
      */
-    @Bean
-    @ConditionalOnMissingBean
     public ServerCodecConfigurer serverCodecConfigurer() {
-        return new DefaultServerCodecConfigurer();
+        return this.serverCodecConfigurer;
     }
 
     /**
@@ -204,12 +194,9 @@ public class WebfluxGlobalExceptionAutoConfiguration implements ZekaAutoConfigur
      * 不同级别的错误信息。
      * <p>
      * 环境适配特性：
-     * - 开发环境 (!ConfigKit.isProd())：
-     * * 包含详细的异常信息，如堆栈跟踪
-     * * 包含请求参数和请求头信息
-     * * 方便开发人员进行问题排查
+     * - 显式 local/dev 且开启 web.error.include-details：提供定位信息和堆栈，不复制请求头或参数。
      * <p>
-     * - 生产环境 (ConfigKit.isProd())：
+     * - 其他环境及默认配置：
      * * 只返回基本的错误信息
      * * 保护系统内部信息安全
      * * 避免泄露敏感的技术细节
@@ -218,13 +205,14 @@ public class WebfluxGlobalExceptionAutoConfiguration implements ZekaAutoConfigur
      * 只有在当前上下文中没有其他 ErrorAttributes 类型的 Bean 时
      * 才会注册该实例，保证用户可以通过自定义 Bean 覆盖默认行为。
      *
+     * @param environment 所属应用上下文的环境和诊断开关
      * @return 按环境配置的错误属性提取器实例
      * @since 1.0.0
      */
     @Bean
     @ConditionalOnMissingBean(value = ErrorAttributes.class, search = SearchStrategy.CURRENT)
-    public DefaultErrorAttributes errorAttributes() {
-        return new ZekaWebfluxExceptionErrorAttributes(!ConfigKit.isProd());
+    public DefaultErrorAttributes errorAttributes(Environment environment) {
+        return new ZekaWebfluxExceptionErrorAttributes(ConfigKit.isErrorDetailsEnabled(environment));
     }
 
 }

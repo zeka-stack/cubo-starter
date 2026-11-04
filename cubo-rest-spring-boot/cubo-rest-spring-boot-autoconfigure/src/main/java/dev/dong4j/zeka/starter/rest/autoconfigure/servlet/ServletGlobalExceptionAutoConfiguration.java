@@ -15,6 +15,7 @@ import org.springframework.boot.web.servlet.error.DefaultErrorAttributes;
 import org.springframework.boot.web.servlet.error.ErrorAttributes;
 import org.springframework.boot.web.servlet.error.ErrorController;
 import org.springframework.context.annotation.Bean;
+import org.springframework.core.env.Environment;
 import org.springframework.web.servlet.DispatcherServlet;
 
 import dev.dong4j.zeka.kernel.autoconfigure.condition.ConditionalOnEnabled;
@@ -120,12 +121,9 @@ public class ServletGlobalExceptionAutoConfiguration implements ZekaAutoConfigur
      * 不同级别的错误信息。
      * <p>
      * 环境适配特性：
-     * - 开发环境 (!ConfigKit.isProd())：
-     * * 包含详细的异常信息，如堆栈跟踪
-     * * 包含请求参数和请求头信息
-     * * 方便开发人员进行问题排查
+     * - 显式 local/dev 且开启 web.error.include-details：提供定位信息和堆栈，不复制请求头或参数。
      * <p>
-     * - 生产环境 (ConfigKit.isProd())：
+     * - 其他环境及默认配置：
      * * 只返回基本的错误信息
      * * 保护系统内部信息安全
      * * 避免泄露敏感的技术细节
@@ -134,13 +132,14 @@ public class ServletGlobalExceptionAutoConfiguration implements ZekaAutoConfigur
      * 只有在当前上下文中没有其他 ErrorAttributes 类型的 Bean 时
      * 才会注册该实例，保证用户可以通过自定义 Bean 覆盖默认行为。
      *
+     * @param environment 所属应用上下文的环境和诊断开关
      * @return 按环境配置的错误属性提取器实例
      * @since 1.0.0
      */
     @Bean
     @ConditionalOnMissingBean(value = ErrorAttributes.class)
-    public DefaultErrorAttributes errorAttributes() {
-        return new ZekaServletExceptionErrorAttributes(!ConfigKit.isProd());
+    public DefaultErrorAttributes errorAttributes(Environment environment) {
+        return new ZekaServletExceptionErrorAttributes(ConfigKit.isErrorDetailsEnabled(environment));
     }
 
     /**

@@ -1,7 +1,5 @@
 package dev.dong4j.zeka.starter.rest.handler;
 
-import com.google.common.collect.Maps;
-
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.boot.web.error.ErrorAttributeOptions;
@@ -14,7 +12,6 @@ import org.springframework.web.context.request.RequestAttributes;
 import org.springframework.web.context.request.ServletWebRequest;
 import org.springframework.web.context.request.WebRequest;
 
-import java.util.Iterator;
 import java.util.Map;
 
 import dev.dong4j.zeka.kernel.common.api.BaseCodes;
@@ -263,17 +260,10 @@ public class ZekaServletExceptionErrorAttributes extends DefaultErrorAttributes 
         ExceptionInfo exceptionEntity = new ExceptionInfo();
         HttpMethod httpMethod = ((ServletWebRequest) webRequest).getHttpMethod();
         String method = httpMethod.name();
-        Map<String, String> headers = Maps.newHashMapWithExpectedSize(16);
-        Iterator<String> headerNames = webRequest.getHeaderNames();
-        while (headerNames.hasNext()) {
-            String headerName = headerNames.next();
-            headers.put(headerName, webRequest.getHeader(headerName));
-        }
         exceptionEntity.setMethod(method);
         exceptionEntity.setPath(this.fetchPath(webRequest));
-        exceptionEntity.setParams(webRequest.getParameterMap());
         exceptionEntity.setRemoteAddr(webRequest.getRemoteUser());
-        exceptionEntity.setHeaders(headers);
+        // 即使开启开发诊断，也不将请求中的令牌、Cookie 或参数整包复制到响应。
         exceptionEntity.setTraceId(Trace.context().get());
         exceptionEntity.setHyperlink(GlobalExceptionHandler.buildErrorLink());
 

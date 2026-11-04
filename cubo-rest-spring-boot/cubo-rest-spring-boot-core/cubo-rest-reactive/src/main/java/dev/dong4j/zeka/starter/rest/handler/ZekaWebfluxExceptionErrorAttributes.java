@@ -4,9 +4,7 @@ import org.jetbrains.annotations.NotNull;
 import org.springframework.boot.web.error.ErrorAttributeOptions;
 import org.springframework.boot.web.reactive.error.DefaultErrorAttributes;
 import org.springframework.core.annotation.AnnotatedElementUtils;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.server.reactive.ServerHttpRequest;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.support.WebExchangeBindException;
 import org.springframework.web.reactive.function.server.ServerRequest;
@@ -245,16 +243,13 @@ public class ZekaWebfluxExceptionErrorAttributes extends DefaultErrorAttributes 
      * @since 1.0.0
      */
     private Object buildData(@NotNull ServerRequest webRequest, Throwable error) {
-        ServerHttpRequest serverHttpRequest = webRequest.exchange().getRequest();
-        HttpHeaders httpHeaders = serverHttpRequest.getHeaders();
         ExceptionInfo exceptionEntity = new ExceptionInfo();
         exceptionEntity.setPath(webRequest.path());
         exceptionEntity.setErrorMessage(determineMessage(error));
         exceptionEntity.setExceptionClass(error.getClass().getName());
-        exceptionEntity.setParams(serverHttpRequest.getQueryParams().toSingleValueMap());
         exceptionEntity.setMethod(webRequest.method().name());
         exceptionEntity.setRemoteAddr(webRequest.remoteAddress().isPresent() ? webRequest.remoteAddress().get().getHostName() : "");
-        exceptionEntity.setHeaders(httpHeaders.toSingleValueMap());
+        // 开发诊断也不复制原始请求头和参数，避免令牌或口令进入响应。
         exceptionEntity.setTraceId(Trace.context().get());
         exceptionEntity.setStackTrace(Exceptions.getStackTraceAsString(error));
         exceptionEntity.setHyperlink(GlobalExceptionHandler.buildErrorLink());
