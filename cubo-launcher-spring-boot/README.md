@@ -46,6 +46,8 @@ public class DemoApplication extends ZekaStarter { }
 
 LauncherAutoConfiguration 负责绑定启动属性。RefreshScopeRegistry、DynamicConfigLoader、RefreshScopeRefresher、ConfigFileWatcherRunner 在 RefreshScope 条件满足且缺少对应 Bean 时装配。配置监听器不是跨进程配置中心，不把本地文件变更视为分布式一致性。
 
+ConfigFileWatcherAutoConfiguration 在 RefreshScopeAutoConfiguration 之后判定条件：没有 runner 时跳过初始化，有默认或业务自定义 runner 时，执行定制器后启动一次。仅依赖内核的应用无需补一个无用的 runner 来满足启动依赖。
+
 
 ## 验证要求
 
