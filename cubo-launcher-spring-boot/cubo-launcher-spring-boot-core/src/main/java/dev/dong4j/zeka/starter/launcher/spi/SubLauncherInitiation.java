@@ -93,7 +93,7 @@ public class SubLauncherInitiation implements LauncherInitiation {
      * 设置默认的 Spring 配置属性
      * <p>
      * 该方法会设置以下默认配置：
-     * 1. 允许 Bean 定义覆盖
+     * 1. 保留 Spring Boot 的 Bean 冲突检查，显式覆盖由业务配置决定
      * 2. 生成 PID 文件
      * 3. 配置加密密钥
      * 4. 设置 WIKI 链接
@@ -109,8 +109,6 @@ public class SubLauncherInitiation implements LauncherInitiation {
     @Override
     public Map<String, Object> setDefaultProperties(ConfigurableEnvironment env, String appName, boolean isLocalLaunch) {
         return ChainMap.build(8)
-            // Spring Boot 2.1 需要设定, 存在相同的 bean name 时, 后一个覆盖前一个, 主要用于覆写默认 bean
-            .put(ConfigKey.SpringConfigKey.MAIN_ALLOW_BEAN_DEFINITION_OVERRIDING, ConfigDefaultValue.TRUE)
             // 启动后新增一个 app.pid 文本文件, 写入当前应用的 PID
             .put(ConfigKey.SpringConfigKey.PID_FILE, ConfigDefaultValue.PROP_PID_FILE)
             // 配置加密密钥

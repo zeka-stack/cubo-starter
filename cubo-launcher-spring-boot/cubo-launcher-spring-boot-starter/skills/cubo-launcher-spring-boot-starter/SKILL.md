@@ -55,6 +55,8 @@ public class DemoApplication extends ZekaStarter { }
 
 `zeka-stack.app.enable-banner` 默认 false；`app.group/config-group/discovery-group/custom` 在 `zeka-stack` 下。`zeka-stack.extend.enable-autowired-is-null` / `enable-resource-is-null` 默认 false，不以允许缺失注入替代正确依赖。
 
+启动器不再默认设置 `spring.main.allow-bean-definition-overriding=true`，沿用 Spring Boot 默认的同名 Bean 冲突检查；冲突会在启动时失败。迁移期确需旧覆盖行为时，业务可在配置或命令行显式设置该属性为 true。常规扩展优先使用组件提供的 `@ConditionalOnMissingBean` 入口，不需要开启全局覆盖。本项只调整正式启动器默认值，不改变 `@ZekaTest` 专用加载器的既有测试覆盖策略。
+
 配置热更新受 RefreshScope 相关类路径和自动配置条件控制；当前条件使用 `LauncherProperties.PREFIX + "refresh"`（没有分隔点），不可声称配置 `zeka-stack.app.refresh` 一定生效，需在所用版本验证。
 
 ## 自动装配与自定义
