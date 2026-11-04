@@ -15,7 +15,6 @@ import org.springframework.boot.autoconfigure.web.servlet.WebMvcRegistrations;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Profile;
 import org.springframework.core.Ordered;
 import org.springframework.core.convert.converter.ConverterFactory;
 import org.springframework.format.FormatterRegistry;
@@ -39,11 +38,9 @@ import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandl
 import org.springframework.web.util.UrlPathHelper;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 
 import dev.dong4j.zeka.kernel.autoconfigure.condition.ConditionalOnEnabled;
-import dev.dong4j.zeka.kernel.common.constant.App;
 import dev.dong4j.zeka.kernel.common.constant.ConfigDefaultValue;
 import dev.dong4j.zeka.kernel.common.constant.ConfigKey;
 import dev.dong4j.zeka.kernel.common.convert.StringToMapConverter;
@@ -89,7 +86,7 @@ import lombok.extern.slf4j.Slf4j;
  * <p>
  * 主要功能：
  * 1. HTTP 消息转换器配置：使用 Jackson 作为 JSON 转换器，支持枚举序列化
- * 2. 跨域请求支持：非生产环境自动开启 CORS 支持
+ * 2. 跨域请求支持：显式开启并配置允许的浏览器来源
  * 3. 字符编码过滤器：统一设置 UTF-8 编码
  * 4. 全局缓存过滤器：缓存 Request 和 Response 以支持重复读取
  * 5. 异常处理过滤器：在 Filter 层提供异常捕获和处理
@@ -189,19 +186,19 @@ public class ServletWebAutoConfiguration implements WebMvcConfigurer, ZekaAutoCo
     /**
      * 注册跨域请求过滤器
      * <p>
-     * 跨域 CORS 配置，不是 prod 环境才允许跨域。
-     * 在非生产环境下注册 CORS 过滤器，允许前端应用从不同域名访问后端 API。
+     * 跨域授权与环境无关，只有业务显式开启且配置有效来源时注册。
      *
+     * @param properties Web 配置，包含来源白名单与凭据授权开关
      * @return 配置好的CORS过滤器注册Bean
      * @since 1.0.0
      */
     @Bean
-    @Profile(value = {App.ENV_NOT_PROD})
-    @ConditionalOnMissingBean(CorsFilter.class)
-    public FilterRegistrationBean<CorsFilter> corsFilterFilterRegistrationBean() {
-        log.debug("非正式环境开启跨域支持: {}", CorsFilter.class);
+    @ConditionalOnMissingBean(value = CorsFilter.class, parameterizedContainer = FilterRegistrationBean.class)
+    @ConditionalOnProperty(prefix = WebProperties.PREFIX + ".cors", name = "enabled", havingValue = "true")
+    public FilterRegistrationBean<CorsFilter> corsFilterFilterRegistrationBean(@NotNull WebProperties properties) {
+        log.debug("按显式配置开启跨域支持: {}", CorsFilter.class);
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
-        source.registerCorsConfiguration(StringPool.ANY_PATH, this.buildConfig());
+        source.registerCorsConfiguration(StringPool.ANY_PATH, this.buildConfig(properties.getCors()));
         CorsFilter corsFilter = new CorsFilter(source);
         FilterRegistrationBean<CorsFilter> bean = new FilterRegistrationBean<>(corsFilter);
         InnerWebUtils.setUrlPatterns(bean, Ordered.HIGHEST_PRECEDENCE + 40);
@@ -430,21 +427,29 @@ public class ServletWebAutoConfiguration implements WebMvcConfigurer, ZekaAutoCo
     /**
      * 构建 CORS 配置
      * <p>
-     * 构建跨域资源共享配置。
+     * 构建跨域资源共享配置；拒绝未指定来源或任意来源携带凭据的授权。
      *
+     * @param properties 业务显式提供的跨域策略
      * @return CORS 配置
      * @since 1.0.0
      */
-    private @NotNull CorsConfiguration buildConfig() {
+    private @NotNull CorsConfiguration buildConfig(@NotNull WebProperties.Cors properties) {
+        List<String> origins = properties.getAllowedOrigins();
+        if (origins == null || origins.isEmpty() || origins.stream().anyMatch(origin -> origin == null || origin.isBlank())) {
+            throw new IllegalArgumentException("zeka-stack.web.cors.allowed-origins must be configured when CORS is enabled");
+        }
+        List<String> allowedOrigins = origins.stream().map(String::trim).toList();
+        if (properties.isAllowCredentials() && allowedOrigins.contains(StringPool.ASTERISK)) {
+            throw new IllegalArgumentException("zeka-stack.web.cors.allow-credentials requires explicit allowed-origins without '*'");
+        }
         CorsConfiguration corsConfiguration = new CorsConfiguration();
-        // 1. 允许任何域名使用
-        corsConfiguration.setAllowedOriginPatterns(Collections.singletonList(StringPool.ASTERISK));
+        corsConfiguration.setAllowedOrigins(allowedOrigins);
         // 2. 允许任何头
         corsConfiguration.addAllowedHeader(StringPool.ASTERISK);
         // 3. 允许任何方法 (post、get等)
         corsConfiguration.addAllowedMethod(StringPool.ASTERISK);
         corsConfiguration.setMaxAge(MAX_AGE);
-        corsConfiguration.setAllowCredentials(true);
+        corsConfiguration.setAllowCredentials(properties.isAllowCredentials());
         return corsConfiguration;
     }
 

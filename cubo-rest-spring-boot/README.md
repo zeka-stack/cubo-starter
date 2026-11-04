@@ -35,6 +35,24 @@ Query/Form/DTO 继承 BaseQuery/BaseForm/BaseDTO；使用 Jakarta Validation 和
 
 Servlet 的 `zeka-stack.rest.xss.enable-xss-filter` 默认 true；enable-global-cache-filter、enable-exception-filter 默认 true；enable-global-parameter-filter 默认 false。这些 Servlet 配置不应当作 WebFlux 的同等能力。
 
+### Servlet CORS
+
+框架 CORS 全环境默认关闭。需要由应用处理跨域时，显式设置 `zeka-stack.web.cors.enabled=true` 和 `allowed-origins`；`allow-credentials` 默认 false。来源按 scheme、host、port 精确匹配，不支持域名模式。
+
+```yaml
+zeka-stack:
+  web:
+    cors:
+      enabled: true
+      allowed-origins:
+        - https://console.example.com
+      allow-credentials: false
+```
+
+开启却未提供有效来源会阻止启动。携带凭据必须显式设置 `allow-credentials=true`，且来源不能包含 `*`；公开无凭据接口可显式选择 `allowed-origins: ["*"]`。原有任意请求头、方法与 18000 秒预检缓存策略保留，合法 OPTIONS 预检不执行后续业务。
+
+业务自定义 `CorsFilter` 或 `FilterRegistrationBean<CorsFilter>` 优先，不额外注册框架过滤器，也不校验未使用的框架来源属性。若跨域已由网关或 Spring Security 处理，可保持此开关关闭。CORS 仅控制浏览器跨域读取，业务鉴权仍由应用负责。这是 Servlet 的配置，不为 WebFlux 注册 Servlet Filter；原先依赖开发环境自动跨域的应用需要补充显式配置。
+
 ### Servlet 请求体缓存上限
 
 `zeka-stack.web.enable-global-cache-filter` 默认 true，`zeka-stack.web.max-cached-body-size` 默认 `1MB`（1 MiB，1,048,576 字节）。需要缓存的请求体超限时直接返回 HTTP 413，不执行后续业务；没有 Content-Length 或声明长度偏小时也检查实际读取量，最多读取上限加一个探测字节。
