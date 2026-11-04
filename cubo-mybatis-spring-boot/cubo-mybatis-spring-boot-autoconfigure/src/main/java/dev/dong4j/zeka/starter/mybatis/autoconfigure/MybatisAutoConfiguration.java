@@ -136,14 +136,13 @@ public class MybatisAutoConfiguration implements ZekaAutoConfiguration {
      * - 拦截全表 delete 操作
      * - 防止无 where 条件的危险操作
      * <p>
-     * 注意：该插件仅在非生产环境下生效，生产环境建议关闭以提高性能
+     * 全环境默认启用；整表维护可显式关闭默认 Bean，业务自定义拦截器仍优先。
      *
      * @return BlockAttackInnerInterceptor SQL 攻击拦截器实例
      * @since 1.0.0
      */
     @Bean
     @ConditionalOnMissingBean(BlockAttackInnerInterceptor.class)
-    @Profile(value = {App.ENV_NOT_PROD})
     @ConditionalOnProperty(value = ConfigKey.MYBATIS_ENABLE_SQL_EXPLAIN_INTERCEPTOR,
                            havingValue = ConfigDefaultValue.TRUE_STRING,
                            matchIfMissing = true)

@@ -54,11 +54,13 @@ PO 依表结构选 BasePO（id）、BaseWithTimePO（id + 时间）、BaseWithLo
 
 `zeka-stack.mybatis.single-page-limit` 默认 -1（无限制，应按业务设上限），enable-log/sql-format 默认 false，`performmax-time` 默认 1000，max-length 默认 1000。注意真实拼写是 performmax-time，不是 perform-max-time。
 
-`enable-illegal-sql-interceptor` 与 `enable-sql-explain-interceptor` 默认 false；其 Bean 还受非生产 Profile 约束，不能声称默认在生产阻止全表更新。`enable-sensitive` 是自动配置条件常量，默认启用敏感字段拦截；sensitive-key 通过受控配置提供，不把源码默认值当生产密钥。
+`enable-sql-explain-interceptor` 默认 true，全环境启用 `BlockAttackInnerInterceptor`，阻止遗漏 WHERE 的 UPDATE/DELETE。整表维护可显式设置 `zeka-stack.mybatis.enable-sql-explain-interceptor=false`；它仅关闭框架默认 Bean，业务自行注册的拦截器仍会加入执行链。带业务条件的更新、删除不受影响，但条件写错或范围过大仍需业务保证。此保护仅覆盖经过该 MyBatis Plus 拦截链的 SQL，不覆盖原生 JDBC、数据库脚本或 TRUNCATE。
+
+`enable-illegal-sql-interceptor` 仍默认 false，且受非生产 Profile 约束。`enable-sensitive` 是自动配置条件常量，默认启用敏感字段拦截；sensitive-key 通过受控配置提供，不把源码默认值当生产密钥。
 
 ## 自动装配与自定义
 
-PaginationInnerInterceptor（缺少同类型 Bean）、MybatisPlusInterceptor、MybatisSqlInjector、敏感字段加解密拦截器、MetaHandlerChain 与时间填充链。非法 SQL / BlockAttack 拦截器需要非生产 Profile 和显式开关。
+PaginationInnerInterceptor（缺少同类型 Bean）、MybatisPlusInterceptor、MybatisSqlInjector、敏感字段加解密拦截器、MetaHandlerChain 与时间填充链。BlockAttack 全环境默认开启，同类型业务 Bean 优先；非法 SQL 拦截器仍需非生产 Profile 和显式开关。
 
 按具体 MissingBean 类型或名称定制，不重复注册多套 MyBatis Plus 拦截器。时间填充通过基类和 TimeMetaObjectHandler；租户字段填充不等于完整租户数据隔离。
 

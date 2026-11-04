@@ -54,8 +54,8 @@ public class MybatisProperties extends ZekaProperties {
     private String sensitiveKey = "rFsHHirtsGuST7HtBzebLge1uVYCg2ZS";
     /** sql 检查插件 */
     private boolean enableIllegalSqlInterceptor = Boolean.FALSE;
-    /** SQL执行分析插件, 拦截一些整表操作 */
-    private boolean enableSqlExplainInterceptor = Boolean.FALSE;
+    /** 全环境默认阻止无条件 update/delete；显式 false 仅关闭框架默认拦截器。 */
+    private boolean enableSqlExplainInterceptor = Boolean.TRUE;
 
     /** 用于执行 JDBC 检查的实例 */
     private JdbcCheck jdbcCheck = new JdbcCheck();

@@ -124,15 +124,17 @@ SELECT * FROM user WHERE id = 1 AND status = 1;
 ```java
 @Bean
 @ConditionalOnMissingBean(BlockAttackInnerInterceptor.class)
-@Profile(value = {App.ENV_NOT_PROD})
 @ConditionalOnProperty(
     value = "zeka-stack.mybatis.enable-sql-explain-interceptor",
-    havingValue = "true"
+    havingValue = "true",
+    matchIfMissing = true
 )
 public BlockAttackInnerInterceptor sqlExplainInterceptor() {
     return new BlockAttackInnerInterceptor();
 }
 ```
+
+该保护全环境默认启用。合法整表维护可显式配置 `zeka-stack.mybatis.enable-sql-explain-interceptor=false`，仅关闭框架默认 Bean；业务自定义的同类型拦截器仍优先并参与执行。保护范围为经过 MyBatis Plus 拦截链的 UPDATE/DELETE，不覆盖原生 JDBC、数据库脚本、TRUNCATE 或业务条件本身的正确性。
 
 #### 拦截示例
 
