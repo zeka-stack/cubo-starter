@@ -3,7 +3,6 @@ package dev.dong4j.zeka.starter.mybatis.handler;
 import org.apache.ibatis.reflection.MetaObject;
 
 import dev.dong4j.zeka.kernel.common.context.ExpandIds;
-import dev.dong4j.zeka.kernel.common.util.Jsons;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -52,9 +51,8 @@ public class TenantIdMetaObjectHandler extends AbstractDataIdMetaObjectHandler {
     @Override
     protected void setFieldValue(MetaObject metaObject, ExpandIds expandIds) {
         if (log.isDebugEnabled()) {
-            log.debug("自动写入 tenantId, originalObject: [{}], tenantId: [{}]",
-                      Jsons.toJson(metaObject.getOriginalObject()),
-                      expandIds.getTenantId().orElse(null));
+            // 实体可能包含口令或业务敏感数据，填充日志只保留操作与当前租户。
+            log.debug("自动写入 tenantId: [{}]", expandIds.getTenantId().orElse(null));
         }
         this.setFieldValByName("tenantId", expandIds.getTenantId().orElse(-1L), metaObject);
     }

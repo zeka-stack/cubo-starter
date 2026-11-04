@@ -49,6 +49,8 @@ PaginationInnerInterceptor（缺少同类型 Bean）、MybatisPlusInterceptor、
 
 按具体 MissingBean 类型或名称定制，不重复注册多套 MyBatis Plus 拦截器。时间填充通过基类和 TimeMetaObjectHandler；租户字段填充不等于完整租户数据隔离。
 
+`TenantIdMetaObjectHandler` 的 debug 日志只记录填充操作和当前租户 ID，不序列化实体或输出其他字段。插入时仍以当前上下文覆盖 tenantId；无上下文不填充，上下文缺少租户 ID 时使用 -1，更新时不改变归属。
+
 
 ## 验证要求
 
