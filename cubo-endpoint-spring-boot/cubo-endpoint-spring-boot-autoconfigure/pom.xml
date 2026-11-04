@@ -14,6 +14,23 @@
     <name>Cubo Endpoint Spring Boot Autoconfigure</name>
 
     <dependencies>
+        <!-- 随机本地端口验证真实管理端点，不启动业务服务或外部中间件。 -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-actuator-autoconfigure</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-undertow</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- WebFlux Actuator 从原生 ReactiveSecurityContext 读取业务已认证身份。 -->
+        <dependency>
+            <groupId>org.springframework.security</groupId>
+            <artifactId>spring-security-core</artifactId>
+            <scope>test</scope>
+        </dependency>
         <dependency>
             <groupId>dev.dong4j</groupId>
             <artifactId>blen-kernel-autoconfigure</artifactId>

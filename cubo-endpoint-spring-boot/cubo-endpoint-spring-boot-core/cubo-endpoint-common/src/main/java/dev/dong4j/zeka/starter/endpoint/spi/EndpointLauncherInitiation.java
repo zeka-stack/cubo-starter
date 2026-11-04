@@ -5,12 +5,9 @@ import org.springframework.core.env.ConfigurableEnvironment;
 
 import java.util.Map;
 
-import dev.dong4j.zeka.kernel.common.constant.ConfigDefaultValue;
 import dev.dong4j.zeka.kernel.common.constant.ConfigKey;
-import dev.dong4j.zeka.kernel.common.enums.ZekaEnv;
 import dev.dong4j.zeka.kernel.common.start.LauncherInitiation;
 import dev.dong4j.zeka.kernel.common.support.ChainMap;
-import dev.dong4j.zeka.kernel.common.util.ConfigKit;
 
 /**
  * Endpoint 模块启动初始化抽象类
@@ -18,11 +15,11 @@ import dev.dong4j.zeka.kernel.common.util.ConfigKit;
  * 该抽象类通过 SPI 机制自动加载 Endpoint 模块的默认配置，
  * 主要负责配置 Spring Boot Actuator 的相关参数，包括：
  * <p>
- * 1. 启用 Actuator 管理端点
- * 2. 配置健康检查详细信息显示
+ * 1. 默认只暴露 health 管理端点
+ * 2. 健康检查详细信息仅向已授权调用方显示
  * 3. 设置管理基础 URL 路径
  * 4. 配置 Git 信息显示模式
- * 5. 根据环境决定是否暴露所有端点
+ * 所有环境使用相同的保守默认值，业务显式配置仍优先。
  * <p>
  * 不同的 Web 技术栈（Servlet/Reactive）通过继承该类来实现具体的配置。
  *
@@ -39,7 +36,7 @@ public abstract class EndpointLauncherInitiation implements LauncherInitiation {
      * <p>
      * 为 Endpoint 模块设置 Spring Boot Actuator 的默认配置参数，
      * 包括启用管理端点、配置健康检查等。
-     * 在非生产环境下会暴露所有管理端点。
+     * 不根据 profile 自动扩大暴露范围，访问控制由业务安全配置或网关负责。
      *
      * @param env           配置环境对象
      * @param appName       应用名称
@@ -53,19 +50,14 @@ public abstract class EndpointLauncherInitiation implements LauncherInitiation {
                                                     boolean isLocalLaunch) {
         // 创建链式配置映射，初始容量为 4
         ChainMap map = ChainMap.build(4)
-            // 启用 Actuator 管理端点
-            .put(ConfigKey.ManagementConfigKey.ENABLED, ConfigDefaultValue.TRUE)
-            // 设置健康检查显示详细信息
-            .put(ConfigKey.ManagementConfigKey.HEALTH_DETAILS, "always")
+            // 额外端点必须由应用显式选择，默认不暴露 env、beans 等内部信息。
+            .put(ConfigKey.ManagementConfigKey.EXPOSURE_INCLUDE, "health")
+            // 不向匿名健康探测返回内部详情，不在组件内新增鉴权策略。
+            .put(ConfigKey.ManagementConfigKey.HEALTH_DETAILS, "when-authorized")
             // 设置管理端点的基础 URL 路径
             .put(ConfigKey.ManagementConfigKey.BASE_URL, "/actuator")
-            // 设置 Git 信息显示模式为完整模式
-            .put(ConfigKey.ManagementConfigKey.GIT_MODE, "full");
-
-        // 在非生产环境下暴露所有管理端点
-        if (!ZekaEnv.PROD.getName().equals(ConfigKit.getProfile(env))) {
-            map.put(ConfigKey.ManagementConfigKey.EXPOSURE_INCLUDE, "*");
-        }
+            // 显式暴露 info 后也只提供基础版本信息，完整模式由应用选择。
+            .put(ConfigKey.ManagementConfigKey.GIT_MODE, "simple");
 
         return map;
     }

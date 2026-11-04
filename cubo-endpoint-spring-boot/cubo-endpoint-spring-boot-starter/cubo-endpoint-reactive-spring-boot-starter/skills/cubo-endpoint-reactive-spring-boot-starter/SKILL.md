@@ -44,6 +44,10 @@ license: MIT
 
 `zeka-stack.endpoint.enabled` 控制带相应 ConditionalOnEnabled 的自动配置。注意 ProjectInfoEndpointAutoConfiguration 仅检查 Servlet Web 条件，不受该开关统一关闭，不能把 enabled=false 当作关闭所有内部端点的安全策略。端点访问由应用网关/安全配置约束。
 
+Endpoint 启动 SPI 为 Servlet / Reactive 提供相同的 Actuator 默认值：`management.endpoints.web.exposure.include=health`、`management.endpoint.health.show-details=when-authorized`、`management.info.git.mode=simple`，管理路径仍为 `/actuator`。所有环境均使用这些默认值，不再通过 profile 自动暴露 `*`，也不再由组件强制设置 `management.endpoint.env.enabled=true`。
+
+业务显式 `management.*` 配置优先。需要额外端点时明确列出暴露范围并接入业务访问控制；通过 `show-details`、health roles 和原生认证上下文决定健康详情可见性：Servlet 使用请求 Principal，Reactive Actuator 使用 Spring Security 的 ReactiveSecurityContext，普通 exchange Principal 不足以开启详情。组件不创建认证过滤器；仅在网关鉴权但未接入相应应用认证上下文时，健康详情仍不可见。显式启用 info 后默认只提供基础 Git 信息，完整模式需自行配置。`/request-urls`、`/warmup`、`/start`、`/check` 等普通业务路由不属于 Actuator 暴露列表，本次不改变其注册与访问控制。
+
 ## 自动装配与自定义
 
 EndpointAutoConfiguration 在 Web 环境、Endpoint 类与开关满足时装配 PreloadComponent（缺少相应 Bean）。ServletStartInfoAutoConfiguration / ReactiveStartInfoAutoConfiguration 按 Web 类型装配启动信息和 InitializationService（缺失时）。Reactive 的 routerFunction 提供 /start 与 /check；不能仅凭 @ReadOperation 推断任意方法已作为 Actuator 端点发布。
