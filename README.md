@@ -202,7 +202,7 @@ REST API 模块，提供完整的 RESTful API 开发支持。
 <dependency>
     <groupId>dev.dong4j</groupId>
     <artifactId>cubo-ssm-spring-boot-starter</artifactId>
-    <version>3.0.0-SNAPSHOT</version>
+    <version>2027.2.28</version>
 </dependency>
 ```
 
@@ -212,7 +212,7 @@ REST API 模块，提供完整的 RESTful API 开发支持。
 <dependency>
     <groupId>dev.dong4j</groupId>
     <artifactId>cubo-framework-spring-boot-starter</artifactId>
-    <version>3.0.0-SNAPSHOT</version>
+    <version>2027.2.28</version>
 </dependency>
 ```
 
@@ -222,7 +222,7 @@ REST API 模块，提供完整的 RESTful API 开发支持。
 <dependency>
     <groupId>dev.dong4j</groupId>
     <artifactId>cubo-mybatis-spring-boot-starter</artifactId>
-    <version>3.0.0-SNAPSHOT</version>
+    <version>2027.2.28</version>
 </dependency>
 ```
 
@@ -303,7 +303,7 @@ Controller 使用 @RestControllerWrapper 并继承 ServletController，构造注
 
 ## 版本说明
 
-### 3.0.0-SNAPSHOT
+### 2027.2.28
 
 - AI Native 集成与开发
 

@@ -49,7 +49,7 @@ public class DemoApplication extends ZekaStarter { }
 
 使用构造器注入，统一错误码 `BaseCodes` / `LowestExceptionAssert`，不新建重复响应或工具类。新增类与关键方法说明业务约束，先查询真实方法签名再调用。配置以属性类和自动装配条件为准；只有带 `@ConditionalOnMissingBean` 的具体 Bean 才能按其条件覆盖，不能通过返回 null 禁用。
 
-依赖版本由业务项目的 `cubo-boot-dependencies` BOM 管理，当前内容对应 3.0.0-SNAPSHOT；不同版本先核对 API。
+依赖版本由业务项目的 `cubo-boot-dependencies` BOM 管理，当前内容对应 2027.2.28；不同版本先核对 API。
 
 ## 配置规则
 
