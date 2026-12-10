@@ -58,6 +58,18 @@
             </dependency>
             <!--endregion-->
 
+            <!-- 可选 Servlet 业务工具服务端 -->
+            <dependency>
+                <groupId>dev.dong4j</groupId>
+                <artifactId>cubo-mcp-spring-boot-autoconfigure</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>dev.dong4j</groupId>
+                <artifactId>cubo-mcp-server-spring-boot-starter</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+
             <!--region openapi-->
             <dependency>
                 <groupId>dev.dong4j</groupId>
