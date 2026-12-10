@@ -5,6 +5,13 @@ import com.github.xiaoymin.knife4j.spring.extension.Knife4jOpenApiCustomizer;
 import com.github.xiaoymin.knife4j.spring.filter.JakartaProductionSecurityFilter;
 
 import org.springdoc.core.properties.SpringDocConfigProperties;
+import org.springdoc.core.service.GenericResponseService;
+import org.springdoc.core.service.OperationService;
+import org.springdoc.core.utils.PropertyResolverUtils;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import dev.dong4j.zeka.starter.rest.advice.ResponseWrapperAdvice;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnResource;
@@ -52,7 +59,8 @@ import lombok.extern.slf4j.Slf4j;
  * @date 2020.05.08 16:14
  * @since 1.0.0
  */
-@AutoConfiguration(before = com.github.xiaoymin.knife4j.spring.configuration.Knife4jAutoConfiguration.class)
+@AutoConfiguration(before = com.github.xiaoymin.knife4j.spring.configuration.Knife4jAutoConfiguration.class,
+                   beforeName = "org.springdoc.webmvc.core.configuration.SpringDocWebMvcConfiguration")
 @Profile(value = {App.ENV_NOT_PROD})
 @ConditionalOnClass(value = {
     EnableKnife4j.class,
@@ -92,6 +100,24 @@ public class Knife4jAutoConfiguration implements ZekaAutoConfiguration {
                                                              SpringDocConfigProperties docProperties) {
         log.debug("Register Knife4jOpenApiCustomizer");
         return new MyKnife4jOpenApiCustomizer(properties, docProperties);
+    }
+
+    /**
+     * 默认与分组文档共用 Springdoc 的响应服务，只有消费方依赖分页和 REST 时才参与。
+     * @param operations 操作描述服务
+     * @param config 当前 OpenAPI 配置
+     * @param resolver 属性解析器
+     * @param wrappers 实际注册的响应增强器
+     * @return 支持 Zeka 分页返回类型的响应服务
+     */
+    @Bean
+    @ConditionalOnMissingBean(GenericResponseService.class)
+    @ConditionalOnClass(name = {"com.baomidou.mybatisplus.core.metadata.IPage",
+        "dev.dong4j.zeka.starter.rest.advice.ResponseWrapperAdvice"})
+    @ConditionalOnProperty(name = "springdoc.api-docs.enabled", matchIfMissing = true)
+    GenericResponseService zekaPageResponses(OperationService operations, SpringDocConfigProperties config,
+                                             PropertyResolverUtils resolver, ObjectProvider<ResponseWrapperAdvice> wrappers) {
+        return new ZekaPageResponseService(operations, config, resolver, wrappers);
     }
 
     /**

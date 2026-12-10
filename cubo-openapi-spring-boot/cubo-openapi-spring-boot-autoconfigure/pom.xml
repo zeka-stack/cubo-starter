@@ -14,6 +14,18 @@
     <name>Cubo Openapi Spring Boot Autoconfigure</name>
 
     <dependencies>
+        <!-- 仅在消费方启用 Servlet 响应包装和 MyBatis 分页时定制响应文档。 -->
+        <dependency>
+            <groupId>dev.dong4j</groupId>
+            <artifactId>cubo-rest-servlet</artifactId>
+            <optional>true</optional>
+        </dependency>
+        <dependency>
+            <groupId>com.baomidou</groupId>
+            <artifactId>mybatis-plus-core</artifactId>
+            <version>${mybatis-plus.version}</version>
+            <optional>true</optional>
+        </dependency>
         <dependency>
             <groupId>dev.dong4j</groupId>
             <artifactId>blen-kernel-autoconfigure</artifactId>
