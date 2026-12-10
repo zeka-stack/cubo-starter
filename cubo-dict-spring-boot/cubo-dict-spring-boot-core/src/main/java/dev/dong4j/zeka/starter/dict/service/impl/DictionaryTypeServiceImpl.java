@@ -1,5 +1,11 @@
 package dev.dong4j.zeka.starter.dict.service.impl;
 
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import jakarta.annotation.Resource;
+import java.util.Collection;
+import java.util.List;
+import dev.dong4j.zeka.starter.dict.event.DictionaryEventPublisher;
+import dev.dong4j.zeka.starter.dict.event.DictionaryUpdateEvent;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -11,7 +17,6 @@ import dev.dong4j.zeka.starter.dict.entity.form.DictionaryTypeForm;
 import dev.dong4j.zeka.starter.dict.entity.po.DictionaryType;
 import dev.dong4j.zeka.starter.dict.service.DictionaryTypeService;
 import dev.dong4j.zeka.starter.mybatis.service.impl.BaseServiceImpl;
-import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -26,8 +31,11 @@ import lombok.extern.slf4j.Slf4j;
  */
 @Slf4j
 @Service
-@AllArgsConstructor
 public class DictionaryTypeServiceImpl extends BaseServiceImpl<DictionaryTypeMapper, DictionaryType> implements DictionaryTypeService {
+    /** 写入成功后通知缓存所属类型。 */
+    @Resource
+    private DictionaryEventPublisher events;
+
 
     /**
      * 根据 ID 获取详细信息
@@ -57,6 +65,7 @@ public class DictionaryTypeServiceImpl extends BaseServiceImpl<DictionaryTypeMap
         final DictionaryType po = DictionaryTypeConverter.INSTANCE.f2p(form);
         final int savedCount = this.baseMapper.insertIgnore(po);
         BaseCodes.OPTION_FAILURE.isTrue(savedCount == 1);
+        events.publishTypeCreateEvent(po.getCode(), po.getName());
     }
 
     /**
@@ -68,9 +77,27 @@ public class DictionaryTypeServiceImpl extends BaseServiceImpl<DictionaryTypeMap
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void edit(DictionaryTypeForm form) {
+        DictionaryType previous = this.baseMapper.selectById(form.getId());
         final int updatedCount = this.baseMapper.updateById(DictionaryTypeConverter.INSTANCE.f2p(form));
         BaseCodes.OPTION_FAILURE.isTrue(updatedCount == 1);
+        events.publishEdit(previous == null ? null : previous.getCode(), form.getCode(), form.getName());
+    }
+
+    /** 删除前取出受影响的类型，实体和主键集合均保留 MyBatis-Plus 的原有删除语义。 */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public boolean removeByIds(Collection<?> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return false;
+        }
+        List<?> keys = ids.stream().map(id -> id instanceof DictionaryType row ? row.getId() : id).toList();
+        List<DictionaryType> rows = baseMapper.selectList(Wrappers.<DictionaryType>lambdaQuery()
+            .select(DictionaryType::getCode).in(DictionaryType::getId, keys));
+        boolean removed = super.removeByIds(ids);
+        if (removed) {
+            rows.stream().map(DictionaryType::getCode).distinct().forEach(code ->
+                events.publishUpdateEvent(code, DictionaryUpdateEvent.OperationType.DELETE, "批量删除字典数据"));
+        }
+        return removed;
     }
 }
-
-

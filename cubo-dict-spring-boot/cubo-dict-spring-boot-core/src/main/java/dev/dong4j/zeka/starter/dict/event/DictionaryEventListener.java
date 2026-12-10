@@ -1,12 +1,10 @@
 package dev.dong4j.zeka.starter.dict.event;
 
-import org.springframework.context.event.EventListener;
-import org.springframework.scheduling.annotation.Async;
+import org.springframework.transaction.event.TransactionalEventListener;
+import java.util.Objects;
 
 import dev.dong4j.zeka.starter.dict.cache.DictionaryCache;
 import dev.dong4j.zeka.starter.dict.service.DictionaryService;
-import lombok.AllArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 
 /**
  * 字典事件监听器类
@@ -18,55 +16,40 @@ import lombok.extern.slf4j.Slf4j;
  * @date 2025.12.22
  * @since 2.0.0
  */
-@Slf4j
-@AllArgsConstructor
 public class DictionaryEventListener {
 
-    /** 字典服务, 用于处理字典相关的业务逻辑 */
-    private final DictionaryService dictionaryService;
-    /**
-     * 字典缓存服务实例
-     * <p>
-     * 用于存储和管理字典数据的缓存, 支持根据字典类型码进行缓存操作, 如移除和刷新缓存.
-     *
-     * @see DictionaryCache
-     */
+    /** 当前节点的字典选项缓存 */
     private final DictionaryCache dictionaryCache;
+
+    /**
+     * 保留已有装配入口；刷新通知无需再次调用业务服务。
+     *
+     * @param dictionaryService 原装配入口注入的服务
+     * @param dictionaryCache 当前缓存
+     */
+    public DictionaryEventListener(DictionaryService dictionaryService, DictionaryCache dictionaryCache) {
+        this.dictionaryCache = dictionaryCache;
+    }
 
     /**
      * 监听字典更新事件并处理相应的缓存操作
      * <p> 当接收到字典更新事件时, 根据操作类型执行对应的缓存清除或刷新操作.
-     * 支持的操作类型包括创建, 更新, 删除和刷新. 对于未知的操作类型会记录警告日志.
+     * 写事务提交后清理对应类型；回滚保留原有缓存。
      *
      * @param event 字典更新事件对象, 包含事件类型码, 操作类型和描述信息
      */
-    @EventListener
-    @Async
+    @TransactionalEventListener(fallbackExecution = true)
     public void handleDictionaryUpdateEvent(DictionaryUpdateEvent event) {
-        log.info("收到字典更新事件: typeCode={}, operationType={}, description={}",
-                 event.getTypeCode(), event.getOperationType(), event.getDescription());
-
-        try {
-            // 根据操作类型处理缓存
-            switch (event.getOperationType()) {
-                case CREATE:
-                case UPDATE:
-                case DELETE:
-                    // 删除缓存，下次查询时重新加载
-                    dictionaryCache.remove(event.getTypeCode());
-                    log.debug("已清除字典类型 [{}] 的缓存", event.getTypeCode());
-                    break;
-                case REFRESH:
-                    // 刷新缓存
-                    dictionaryService.refreshCache(event.getTypeCode());
-                    log.debug("已刷新字典类型 [{}] 的缓存", event.getTypeCode());
-                    break;
-                default:
-                    log.warn("未知的操作类型: {}", event.getOperationType());
-            }
-        } catch (Exception e) {
-            log.error("处理字典更新事件时发生错误: typeCode={}, operationType={}",
-                      event.getTypeCode(), event.getOperationType(), e);
+        // refreshCache 已经完成本地刷新，REFRESH 只通知其他订阅方。
+        if (event.getOperationType() == DictionaryUpdateEvent.OperationType.REFRESH) {
+            return;
+        }
+        String previous = event.getPreviousTypeCode();
+        if (previous != null && !Objects.equals(previous, event.getTypeCode())) {
+            dictionaryCache.remove(previous);
+        }
+        if (event.getTypeCode() != null) {
+            dictionaryCache.remove(event.getTypeCode());
         }
     }
 }

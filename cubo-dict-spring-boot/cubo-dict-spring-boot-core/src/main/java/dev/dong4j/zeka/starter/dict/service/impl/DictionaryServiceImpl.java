@@ -2,7 +2,7 @@ package dev.dong4j.zeka.starter.dict.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 
-import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
@@ -36,7 +36,6 @@ import lombok.extern.slf4j.Slf4j;
  * @since 2.0.0
  */
 @Slf4j
-@Service
 @AllArgsConstructor
 public class DictionaryServiceImpl implements DictionaryService {
 
@@ -81,13 +80,8 @@ public class DictionaryServiceImpl implements DictionaryService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public boolean saveDictionaryType(DictionaryType type) {
-        // 1. 先删除缓存
-        dictionaryCache.remove(type.getCode());
-
-        // 2. 保存到数据库
         int result = dictionaryTypeMapper.insert(type);
 
-        // 3. 发布事件
         if (result > 0) {
             eventPublisher.publishTypeCreateEvent(type.getCode(), type.getName());
         }
@@ -105,15 +99,12 @@ public class DictionaryServiceImpl implements DictionaryService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public boolean updateDictionaryType(DictionaryType type) {
-        // 1. 先删除缓存
-        dictionaryCache.remove(type.getCode());
-
-        // 2. 更新数据库
+        DictionaryType previous = dictionaryTypeMapper.selectById(type.getId());
         int result = dictionaryTypeMapper.updateById(type);
 
-        // 3. 发布事件
         if (result > 0) {
-            eventPublisher.publishTypeUpdateEvent(type.getCode(), type.getName());
+            eventPublisher.publishEdit(previous == null ? null : previous.getCode(), type.getCode(),
+                "更新字典类型: " + type.getName());
         }
 
         return result > 0;
@@ -129,21 +120,15 @@ public class DictionaryServiceImpl implements DictionaryService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public boolean deleteDictionaryType(String typeCode) {
-        // 1. 先删除缓存
-        dictionaryCache.remove(typeCode);
-
-        // 2. 删除字典值
         LambdaQueryWrapper<DictionaryValue> valueWrapper = new LambdaQueryWrapper<>();
         valueWrapper.eq(DictionaryValue::getTypeCode, typeCode);
-        dictionaryValueMapper.delete(valueWrapper);
+        int deletedValues = dictionaryValueMapper.delete(valueWrapper);
 
-        // 3. 删除字典类型
         LambdaQueryWrapper<DictionaryType> typeWrapper = new LambdaQueryWrapper<>();
         typeWrapper.eq(DictionaryType::getCode, typeCode);
         int result = dictionaryTypeMapper.delete(typeWrapper);
 
-        // 4. 发布事件
-        if (result > 0) {
+        if (result > 0 || deletedValues > 0) {
             eventPublisher.publishTypeDeleteEvent(typeCode);
         }
 
@@ -191,13 +176,8 @@ public class DictionaryServiceImpl implements DictionaryService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public boolean saveDictionaryValue(DictionaryValue value) {
-        // 1. 先删除缓存
-        dictionaryCache.remove(value.getTypeCode());
-
-        // 2. 保存到数据库
         int result = dictionaryValueMapper.insert(value);
 
-        // 3. 发布事件
         if (result > 0) {
             eventPublisher.publishValueCreateEvent(value.getTypeCode(), value.getCode(), value.getName());
         }
@@ -215,15 +195,12 @@ public class DictionaryServiceImpl implements DictionaryService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public boolean updateDictionaryValue(DictionaryValue value) {
-        // 1. 先删除缓存
-        dictionaryCache.remove(value.getTypeCode());
-
-        // 2. 更新数据库
+        DictionaryValue previous = dictionaryValueMapper.selectById(value.getId());
         int result = dictionaryValueMapper.updateById(value);
 
-        // 3. 发布事件
         if (result > 0) {
-            eventPublisher.publishValueUpdateEvent(value.getTypeCode(), value.getCode(), value.getName());
+            eventPublisher.publishEdit(previous == null ? null : previous.getTypeCode(), value.getTypeCode(),
+                "更新字典值: " + value.getName());
         }
 
         return result > 0;
@@ -240,16 +217,11 @@ public class DictionaryServiceImpl implements DictionaryService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public boolean deleteDictionaryValue(String typeCode, String valueCode) {
-        // 1. 先删除缓存
-        dictionaryCache.remove(typeCode);
-
-        // 2. 删除字典值
         LambdaQueryWrapper<DictionaryValue> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(DictionaryValue::getTypeCode, typeCode)
             .eq(DictionaryValue::getCode, valueCode);
         int result = dictionaryValueMapper.delete(wrapper);
 
-        // 3. 发布事件
         if (result > 0) {
             eventPublisher.publishValueDeleteEvent(typeCode, valueCode);
         }
@@ -266,8 +238,9 @@ public class DictionaryServiceImpl implements DictionaryService {
      */
     @Override
     public List<DictionaryValue> getDictionaryValues(String typeCode) {
-        // 1. 先尝试从缓存获取
-        List<DictionaryValue> cachedValues = dictionaryCache.get(typeCode);
+        // 事务中读取自己的数据视图，避免回滚时把未提交的名称遗留在共享缓存。
+        boolean sharedCache = !TransactionSynchronizationManager.isActualTransactionActive();
+        List<DictionaryValue> cachedValues = sharedCache ? dictionaryCache.get(typeCode) : null;
         if (cachedValues != null) {
             return cachedValues;
         }
@@ -280,7 +253,7 @@ public class DictionaryServiceImpl implements DictionaryService {
         List<DictionaryValue> values = dictionaryValueMapper.selectList(wrapper);
 
         // 3. 存入缓存
-        if (!values.isEmpty()) {
+        if (sharedCache && !values.isEmpty()) {
             dictionaryCache.put(typeCode, values);
         }
 

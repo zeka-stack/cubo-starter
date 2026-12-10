@@ -43,6 +43,18 @@ public class DictionaryEventPublisher {
     }
 
     /**
+     * 部分更新可能省略类型编码，此时以数据库中原有的类型为准。
+     *
+     * @param previous 更新前类型
+     * @param current 更新后的类型
+     * @param description 操作说明
+     */
+    public void publishEdit(String previous, String current, String description) {
+        eventPublisher.publishEvent(new DictionaryUpdateEvent(this, current != null ? current : previous,
+            DictionaryUpdateEvent.OperationType.UPDATE, description, previous));
+    }
+
+    /**
      * 发布字典类型新增事件
      * <p> 通过指定的字典类型编码和名称, 发布一个表示字典类型新增操作的事件.
      *

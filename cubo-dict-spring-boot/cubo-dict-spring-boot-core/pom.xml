@@ -14,6 +14,11 @@
     <name>Cubo Dict Spring Boot Core</name>
 
     <dependencies>
+        <!-- 核心读写路径依赖事务状态和提交后的缓存失效通知。 -->
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-tx</artifactId>
+        </dependency>
         <dependency>
             <groupId>dev.dong4j</groupId>
             <artifactId>blen-kernel-common</artifactId>

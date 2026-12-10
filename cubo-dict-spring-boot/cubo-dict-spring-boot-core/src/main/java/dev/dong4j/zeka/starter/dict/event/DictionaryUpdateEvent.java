@@ -20,6 +20,9 @@ public class DictionaryUpdateEvent extends ApplicationEvent {
     /** 字典类型编码 */
     private final String typeCode;
 
+    /** 编辑时原记录所属类型，用于同时清除移动前的选项列表。 */
+    private final String previousTypeCode;
+
     /** 操作类型 */
     private final OperationType operationType;
 
@@ -39,7 +42,22 @@ public class DictionaryUpdateEvent extends ApplicationEvent {
      * @param description   操作描述, 提供关于操作的额外信息
      */
     public DictionaryUpdateEvent(Object source, String typeCode, OperationType operationType, String description) {
+        this(source, typeCode, operationType, description, null);
+    }
+
+    /**
+     * 一次更新携带变更前后的类型，外部订阅方仍然只收到一次通知。
+     *
+     * @param source 事件来源
+     * @param typeCode 当前类型
+     * @param operationType 操作类型
+     * @param description 操作说明
+     * @param previousTypeCode 变更前的类型
+     */
+    public DictionaryUpdateEvent(Object source, String typeCode, OperationType operationType,
+                                 String description, String previousTypeCode) {
         super(source);
+        this.previousTypeCode = previousTypeCode;
         this.typeCode = typeCode;
         this.operationType = operationType;
         this.description = description;
