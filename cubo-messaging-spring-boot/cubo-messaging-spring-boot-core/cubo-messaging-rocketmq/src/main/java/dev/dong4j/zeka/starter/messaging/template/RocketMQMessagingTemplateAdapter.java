@@ -5,6 +5,8 @@ import org.apache.rocketmq.spring.core.RocketMQTemplate;
 import org.springframework.messaging.Message;
 import org.springframework.messaging.support.MessageBuilder;
 
+import dev.dong4j.zeka.starter.messaging.enums.MessagingType;
+
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
@@ -19,6 +21,11 @@ public class RocketMQMessagingTemplateAdapter implements MessagingTemplateAdapte
 
     public RocketMQMessagingTemplateAdapter(RocketMQTemplate rocketMQTemplate) {
         this.rocketMQTemplate = rocketMQTemplate;
+    }
+
+    @Override
+    public MessagingType messagingType() {
+        return MessagingType.ROCKETMQ;
     }
 
     @Override

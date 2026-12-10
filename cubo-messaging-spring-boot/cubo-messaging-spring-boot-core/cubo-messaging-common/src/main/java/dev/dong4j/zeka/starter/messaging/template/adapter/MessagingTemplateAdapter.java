@@ -1,5 +1,7 @@
 package dev.dong4j.zeka.starter.messaging.template.adapter;
 
+import dev.dong4j.zeka.starter.messaging.enums.MessagingType;
+
 import java.util.concurrent.CompletableFuture;
 
 import dev.dong4j.zeka.starter.messaging.model.UnifiedMessage;
@@ -23,6 +25,14 @@ import dev.dong4j.zeka.starter.messaging.template.model.SendResult;
  * @since 1.0.0
  */
 public interface MessagingTemplateAdapter {
+    /**
+     * 用于自动登记可用的发送实现。
+     * @return 对应的消息类型；已有自定义适配器默认保留手工登记方式
+     */
+    default MessagingType messagingType() {
+        return MessagingType.DEFAULT;
+    }
+
     /**
      * 同步发送消息
      *

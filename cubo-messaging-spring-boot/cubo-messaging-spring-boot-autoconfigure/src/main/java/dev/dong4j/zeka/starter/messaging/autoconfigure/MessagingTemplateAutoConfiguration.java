@@ -4,6 +4,8 @@ import org.apache.rocketmq.spring.core.RocketMQTemplate;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.kafka.core.KafkaTemplate;
 
 import java.util.List;
@@ -36,33 +38,44 @@ import dev.dong4j.zeka.starter.messaging.template.core.DefaultMessagingTemplate;
  * @date 2025.06.27
  * @since 1.0.0
  */
-@AutoConfiguration
+@AutoConfiguration(afterName = {"org.springframework.boot.autoconfigure.kafka.KafkaAutoConfiguration",
+    "org.apache.rocketmq.spring.autoconfigure.RocketMQAutoConfiguration"})
 @ConditionalOnEnabled(value = MessagingProperties.PREFIX)
 public class MessagingTemplateAutoConfiguration {
 
-    /**
-     * 创建 Kafka 消息模板适配器
-     *
-     * @param kafkaTemplate Spring Kafka 模板
-     * @return Kafka 消息模板适配器实例
-     */
-    @Bean
-    @ConditionalOnBean(KafkaTemplate.class)
-    public MessagingTemplateAdapter kafkaTemplateAdapter(KafkaTemplate<?, ?> kafkaTemplate) {
-        // noinspection unchecked
-        return new KafkaMessagingTemplateAdapter((KafkaTemplate<String, Object>) kafkaTemplate);
+    /** 将可选 SDK 的方法签名隔离在对应客户端的条件装配内。 */
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnClass(KafkaMessagingTemplateAdapter.class)
+    static class KafkaSender {
+        /**
+         * 创建 Kafka 消息模板适配器
+         *
+         * @param kafkaTemplate Spring Kafka 模板
+         * @return Kafka 消息模板适配器实例
+         */
+        @Bean
+        @ConditionalOnBean(KafkaTemplate.class)
+        public MessagingTemplateAdapter kafkaTemplateAdapter(KafkaTemplate<?, ?> kafkaTemplate) {
+            // noinspection unchecked
+            return new KafkaMessagingTemplateAdapter((KafkaTemplate<String, Object>) kafkaTemplate);
+        }
     }
 
-    /**
-     * 创建 RocketMQ 消息模板适配器
-     *
-     * @param rocketMQTemplate RocketMQ 模板
-     * @return RocketMQ 消息模板适配器实例
-     */
-    @Bean
-    @ConditionalOnBean(RocketMQTemplate.class)
-    public MessagingTemplateAdapter rocketMQTemplateAdapter(RocketMQTemplate rocketMQTemplate) {
-        return new RocketMQMessagingTemplateAdapter(rocketMQTemplate);
+    /** 将可选 SDK 的方法签名隔离在对应客户端的条件装配内。 */
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnClass(RocketMQMessagingTemplateAdapter.class)
+    static class RocketSender {
+        /**
+         * 创建 RocketMQ 消息模板适配器
+         *
+         * @param rocketMQTemplate RocketMQ 模板
+         * @return RocketMQ 消息模板适配器实例
+         */
+        @Bean
+        @ConditionalOnBean(RocketMQTemplate.class)
+        public MessagingTemplateAdapter rocketMQTemplateAdapter(RocketMQTemplate rocketMQTemplate) {
+            return new RocketMQMessagingTemplateAdapter(rocketMQTemplate);
+        }
     }
 
     /**
@@ -77,10 +90,8 @@ public class MessagingTemplateAutoConfiguration {
 
         // 注册所有可用的适配器
         for (MessagingTemplateAdapter adapter : availableAdapters) {
-            if (adapter instanceof KafkaMessagingTemplateAdapter) {
-                template.registerAdapter(MessagingType.KAFKA, adapter);
-            } else if (adapter instanceof RocketMQMessagingTemplateAdapter) {
-                template.registerAdapter(MessagingType.ROCKETMQ, adapter);
+            if (adapter.messagingType() != MessagingType.DEFAULT) {
+                template.registerAdapter(adapter.messagingType(), adapter);
             }
         }
 

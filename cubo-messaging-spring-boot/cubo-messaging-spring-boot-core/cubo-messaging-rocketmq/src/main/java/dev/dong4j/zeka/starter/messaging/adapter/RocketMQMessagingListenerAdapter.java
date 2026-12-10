@@ -47,6 +47,17 @@ public class RocketMQMessagingListenerAdapter extends AbstractMessagingListenerA
     }
 
     /**
+     * 注册入口返回公共类型，单选另一种 broker 时 JVM 无需解析本适配器。
+     * @param handlerMethod 业务方法封装
+     * @param context 监听上下文
+     * @param method 目标业务方法
+     * @return 当前 broker 的监听适配器
+     */
+    public static AbstractMessagingListenerAdapter create(MessagingHandlerMethod handlerMethod, MessagingContext context, Method method) {
+        return new RocketMQMessagingListenerAdapter(handlerMethod, context, method);
+    }
+
+    /**
      * 处理 RocketMQ 消息
      *
      * @param message RocketMQ 原始消息

@@ -56,11 +56,13 @@ var result = messagingTemplate.sendSync(message);
 
 Kafka broker 使用 spring.kafka.*，RocketMQ 使用 rocketmq.*。没有 messaging.template.enabled。TongHTP 有配置字段不代表已有可依赖 starter 和实现。
 
+RocketMQ 集群消费使用 `zeka-stack.messaging.rocketmq.max-reconsume-times` 设置首投后的重投次数。2 表示首投加两次重投，0 表示首投失败即耗尽。省略时保留原生监听器默认值，-1 使用原生约定。业务处理失败须抛出异常，耗尽后可通过 `%DLQ%<consumerGroup>` 核对消息键。
+
 ## 自动装配与自定义
 
 MessagingTemplateAutoConfiguration 根据 KafkaTemplate / RocketMQTemplate Bean 注册对应适配器，并提供 DefaultMessagingTemplate。MessagingContainerConfiguration 提供 MessagingTypeDetector、MessagingListenerRegistry、注册处理器和中间件容器注册器。
 
-只有 KafkaListenerEndpointRegistry 等特定 Bean 有 MissingBean 条件；不要重复创建整个模板系统。单一中间件缺少另一个实现时的类路径隔离需按所用版本做上下文验证，不能仅靠属性假定所有可选类都会隔离。
+只有 KafkaListenerEndpointRegistry 等特定 Bean 有 MissingBean 条件；不要重复创建整个模板系统。单选 starter 时，只装配当前客户端的监听工厂和发送适配器。监听方法可省略 type，由检测器选择当前 broker。
 
 ## 不要这样做
 

@@ -60,7 +60,7 @@ Kafka broker 使用 spring.kafka.*，RocketMQ 使用 rocketmq.*。没有 messagi
 
 MessagingTemplateAutoConfiguration 根据 KafkaTemplate / RocketMQTemplate Bean 注册对应适配器，并提供 DefaultMessagingTemplate。MessagingContainerConfiguration 提供 MessagingTypeDetector、MessagingListenerRegistry、注册处理器和中间件容器注册器。
 
-只有 KafkaListenerEndpointRegistry 等特定 Bean 有 MissingBean 条件；不要重复创建整个模板系统。单一中间件缺少另一个实现时的类路径隔离需按所用版本做上下文验证，不能仅靠属性假定所有可选类都会隔离。
+只有 KafkaListenerEndpointRegistry 等特定 Bean 有 MissingBean 条件；不要重复创建整个模板系统。单选 starter 时，只装配当前客户端的监听工厂和发送适配器。监听方法可省略 type，由检测器选择当前 broker。
 
 ## 不要这样做
 

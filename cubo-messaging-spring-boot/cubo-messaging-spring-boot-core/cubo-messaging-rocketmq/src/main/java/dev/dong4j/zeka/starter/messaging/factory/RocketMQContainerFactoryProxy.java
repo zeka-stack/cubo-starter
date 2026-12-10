@@ -61,6 +61,9 @@ public class RocketMQContainerFactoryProxy implements MessagingListenerContainer
      */
     private final ApplicationContext applicationContext;
 
+    /** 只在消费方显式配置时传给原生监听注解。 */
+    private final Integer maxReconsumeTimes;
+
     /**
      * 构造方法
      *
@@ -69,6 +72,21 @@ public class RocketMQContainerFactoryProxy implements MessagingListenerContainer
      */
     public RocketMQContainerFactoryProxy(RocketMQContainerRegistry registry,
                                         ApplicationContext applicationContext) {
+        this(registry, applicationContext, null);
+    }
+
+    /**
+     * 在原生容器初始化前传入消费配置。
+     * @param registry 容器注册表
+     * @param applicationContext 消费应用上下文
+     * @param maxReconsumeTimes 首投后的重投上限；null 保留原生默认值，-1 遵循原生策略
+     */
+    public RocketMQContainerFactoryProxy(RocketMQContainerRegistry registry, ApplicationContext applicationContext,
+                                         Integer maxReconsumeTimes) {
+        if (maxReconsumeTimes != null && maxReconsumeTimes < -1) {
+            throw new IllegalArgumentException("max-reconsume-times must be -1 or greater");
+        }
+        this.maxReconsumeTimes = maxReconsumeTimes;
         this.registry = registry;
         this.applicationContext = applicationContext;
     }
@@ -106,6 +124,9 @@ public class RocketMQContainerFactoryProxy implements MessagingListenerContainer
         DefaultRocketMQListenerContainer container = new DefaultRocketMQListenerContainer();
         // RocketMQ 原生容器从注解读取并发、消费模式和重试等默认值；这里合成注解以保持官方行为。
         Map<String, Object> attributes = new HashMap<>();
+        if (maxReconsumeTimes != null) {
+            attributes.put("maxReconsumeTimes", maxReconsumeTimes);
+        }
         attributes.put("consumerGroup", annotation.groupId());
         attributes.put("topic", annotation.topic());
         // 直接使用已解析地址，避免原生注解的空默认值反过来覆盖容器地址。

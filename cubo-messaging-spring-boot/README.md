@@ -48,7 +48,7 @@ API 为 sendSync(UnifiedMessage)、sendAsync(UnifiedMessage)、sendOneWay(Unifie
 - 失败摘要包含中间件类型、topic、groupId、消息键、traceId、异常类型，不输出 payload、完整 headers 或异常正文。关联字段应使用业务认可的非敏感标识。
 
 业务异常仍按原有契约抛回原生容器。Kafka 的重试/死信由使用方的原生工厂配置；
-RocketMQ 使用原生容器及 broker 策略，组件不额外覆盖生产重试次数。消费幂等由业务方保证。
+RocketMQ 集群消费者可用 `zeka-stack.messaging.rocketmq.max-reconsume-times` 配置首投后的最大重投次数。配置 2 表示最多投递 3 次；0 表示不重投。省略或显式 -1 时使用原生约定，低于 -1 的配置会在装配时失败。消费幂等由业务方保证。
 上述脱敏范围是组件自身的失败摘要；原生容器可能记录异常堆栈，业务异常正文及应用日志配置仍需避免包含敏感数据。
 
 ## 消息监听

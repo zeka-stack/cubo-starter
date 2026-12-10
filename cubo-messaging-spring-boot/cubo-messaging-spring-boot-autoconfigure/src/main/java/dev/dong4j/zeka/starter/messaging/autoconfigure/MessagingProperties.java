@@ -127,6 +127,9 @@ public class MessagingProperties extends ZekaProperties {
 
     @Data
     public static class RocketMQConfig {
+        /** 集群消费首投后的最大重投次数；未设置时保留原生监听器默认值。 */
+        private Integer maxReconsumeTimes;
+
         /**
          * 是否启用RocketMQ支持
          * 默认值: true

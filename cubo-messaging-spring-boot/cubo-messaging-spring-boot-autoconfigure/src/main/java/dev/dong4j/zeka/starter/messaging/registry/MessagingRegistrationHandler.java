@@ -64,6 +64,14 @@ public class MessagingRegistrationHandler {
     }
 
     /**
+     * 使用已通过 classpath 条件的实现，允许应用只引入一个 starter。
+     * @param available 当前应用实际装配的容器工厂
+     */
+    public MessagingRegistrationHandler(Map<MessagingType, MessagingListenerContainerFactory> available) {
+        factories.putAll(available);
+    }
+
+    /**
      * 注册消息监听适配器
      *
      * @param adapter    消息监听适配器
@@ -71,7 +79,8 @@ public class MessagingRegistrationHandler {
      * @throws IllegalArgumentException 如果消息类型不支持
      */
     public void registerAdapter(AbstractMessagingListenerAdapter adapter, MessagingListener annotation) {
-        MessagingType messagingType = annotation.type();
+        MessagingType messagingType = annotation.type() == MessagingType.DEFAULT
+            ? adapter.getContext().getMessagingType() : annotation.type();
         MessagingListenerContainerFactory factory = factories.get(messagingType);
         if (factory == null) {
             throw new IllegalArgumentException("No container factory for MQ type: " + messagingType);

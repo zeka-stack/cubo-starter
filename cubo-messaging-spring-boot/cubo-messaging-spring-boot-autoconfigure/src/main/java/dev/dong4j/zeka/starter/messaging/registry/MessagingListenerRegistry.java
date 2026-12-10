@@ -179,9 +179,9 @@ public class MessagingListenerRegistry implements BeanPostProcessor {
                                                                    Method method) {
         switch (context.getMessagingType()) {
             case KAFKA:
-                return new KafkaMessagingListenerAdapter(handlerMethod, context, method);
+                return KafkaMessagingListenerAdapter.create(handlerMethod, context, method);
             case ROCKETMQ:
-                return new RocketMQMessagingListenerAdapter(handlerMethod, context, method);
+                return RocketMQMessagingListenerAdapter.create(handlerMethod, context, method);
             default:
                 throw new IllegalArgumentException("Unsupported MQ type");
         }

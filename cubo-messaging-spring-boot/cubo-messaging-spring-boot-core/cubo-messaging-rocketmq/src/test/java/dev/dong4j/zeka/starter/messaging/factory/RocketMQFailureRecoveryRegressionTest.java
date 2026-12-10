@@ -59,14 +59,13 @@ class RocketMQFailureRecoveryRegressionTest {
             DefaultRocketMQContainerRegistry registry = application.getBean(DefaultRocketMQContainerRegistry.class);
             AtomicReference<DefaultRocketMQListenerContainer> container = new AtomicReference<>();
             RocketMQContainerFactoryProxy factory = new RocketMQContainerFactoryProxy(created -> {
-                // 只在测试中缩短原生重试窗口，生产工厂继续遵循原生默认策略。
-                created.getConsumer().setMaxReconsumeTimes(2);
+                // 缩短 broker 的等待时间；重投上限由工厂在初始化原生消费者前设置。
                 created.getConsumer().setConsumeThreadMin(1);
                 created.getConsumer().setConsumeThreadMax(1);
                 created.setDelayLevelWhenNextConsume(1);
                 container.set(created);
                 registry.registerContainer(created);
-            }, application);
+            }, application, 2);
             Business business = new Business();
             ObservingResolver resolver = new ObservingResolver();
             Method method = Business.class.getMethod("consume", UnifiedMessage.class);

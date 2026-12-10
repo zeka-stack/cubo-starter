@@ -3,6 +3,8 @@ package dev.dong4j.zeka.starter.messaging.template;
 import org.apache.kafka.clients.producer.ProducerRecord;
 import org.springframework.kafka.core.KafkaTemplate;
 
+import dev.dong4j.zeka.starter.messaging.enums.MessagingType;
+
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.CompletableFuture;
 
@@ -15,6 +17,11 @@ public class KafkaMessagingTemplateAdapter implements MessagingTemplateAdapter {
 
     public KafkaMessagingTemplateAdapter(KafkaTemplate<String, Object> kafkaTemplate) {
         this.kafkaTemplate = kafkaTemplate;
+    }
+
+    @Override
+    public MessagingType messagingType() {
+        return MessagingType.KAFKA;
     }
 
     @Override
