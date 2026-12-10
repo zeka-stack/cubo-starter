@@ -31,6 +31,8 @@ zeka-stack:
 
 DictProperties 中 enable-cache / preload-cache 默认为 true，cache-type 默认 MEMORY，cache-expire-time 为 3600 秒，cache-refresh-delay 为 100ms。未配置 cache-type 时创建内存缓存，未配置 preload-cache 时默认注册启动预热器；可用 preload-cache: false 关闭启动查询。cache-type: none 使用无缓存实现，预热器会跳过查询。enable-cache 字段本身不负责选择缓存 Bean；禁用缓存选 cache-type: none。没有 table-prefix 或一致性检查间隔配置。
 
+多实例公共字典可额外引入 `dev.dong4j:eiko-dict-redis-spring-boot-starter`，设置 `cache-type: redis`。同库的实例共用 Redis 和 `zeka-stack.dict.redis.namespace`（默认应用名）。TTL 沿用秒数配置。该模式只查询公共类型和公共值，归属为 0/default 或两项均为 NULL。Redis 断连时读请求回源 MySQL，恢复后由授权管理端刷新断连期间修改过的类型。
+
 ## 在业务中复用
 
 ```java

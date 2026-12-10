@@ -39,6 +39,9 @@ import lombok.extern.slf4j.Slf4j;
 @AllArgsConstructor
 public class DictionaryServiceImpl implements DictionaryService {
 
+    /** 两种公共归属分别来自框架 MySQL DDL 和早期样例。 */
+    private static final String PUBLIC_OWNER = "((tenant_id = '0' AND client_id = 'default') OR (tenant_id IS NULL AND client_id IS NULL))";
+
     /** 字典类型映射器, 用于操作字典类型数据 */
     @Resource
     private DictionaryTypeMapper dictionaryTypeMapper;
@@ -147,6 +150,7 @@ public class DictionaryServiceImpl implements DictionaryService {
         LambdaQueryWrapper<DictionaryType> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(DictionaryType::getCode, typeCode)
             .eq(DictionaryType::getState, DictionaryTypeState.ENABLED);
+        wrapper.apply(dictionaryCache.publicEntriesOnly(), PUBLIC_OWNER);
         return dictionaryTypeMapper.selectOne(wrapper);
     }
 
@@ -161,6 +165,7 @@ public class DictionaryServiceImpl implements DictionaryService {
         LambdaQueryWrapper<DictionaryType> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(DictionaryType::getState, DictionaryTypeState.ENABLED)
             .orderByAsc(DictionaryType::getOrder);
+        wrapper.apply(dictionaryCache.publicEntriesOnly(), PUBLIC_OWNER);
         return dictionaryTypeMapper.selectList(wrapper);
     }
 
@@ -250,6 +255,7 @@ public class DictionaryServiceImpl implements DictionaryService {
         wrapper.eq(DictionaryValue::getTypeCode, typeCode)
             .eq(DictionaryValue::getState, DictionaryValueState.ENABLED)
             .orderByAsc(DictionaryValue::getOrder);
+        limitToPublicDictionary(wrapper, typeCode);
         List<DictionaryValue> values = dictionaryValueMapper.selectList(wrapper);
 
         // 3. 存入缓存
@@ -274,6 +280,7 @@ public class DictionaryServiceImpl implements DictionaryService {
         wrapper.eq(DictionaryValue::getTypeCode, typeCode)
             .eq(DictionaryValue::getCode, valueCode)
             .eq(DictionaryValue::getState, DictionaryValueState.ENABLED);
+        limitToPublicDictionary(wrapper, typeCode);
         return dictionaryValueMapper.selectOne(wrapper);
     }
 
@@ -303,11 +310,20 @@ public class DictionaryServiceImpl implements DictionaryService {
     @Override
     public Map<String, List<DictionaryOption>> getAllDictionaryOptions() {
         List<DictionaryType> types = listDictionaryTypes();
-        return types.stream()
-            .collect(Collectors.toMap(
-                DictionaryType::getCode,
-                type -> getDictionaryOptions(type.getCode())
-                                     ));
+        return types.stream().map(DictionaryType::getCode).distinct()
+            .collect(Collectors.toMap(code -> code, this::getDictionaryOptions));
+    }
+
+    /**
+     * 值和所属类型均须公开。回源、事务内读和缓存未命中共用同一查询边界。
+     * @param query 字典值查询
+     * @param typeCode 所属类型编码
+     */
+    private void limitToPublicDictionary(LambdaQueryWrapper<DictionaryValue> query, String typeCode) {
+        if (dictionaryCache.publicEntriesOnly()) {
+            query.apply(PUBLIC_OWNER).exists("SELECT 1 FROM sys_dict_type WHERE code = {0} AND deleted = 0 AND state = 1 AND "
+                + PUBLIC_OWNER, typeCode);
+        }
     }
 
     // ==================== 缓存管理 ====================

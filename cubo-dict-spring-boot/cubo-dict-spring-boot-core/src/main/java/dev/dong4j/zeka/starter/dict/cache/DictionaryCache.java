@@ -16,6 +16,14 @@ import dev.dong4j.zeka.starter.dict.entity.po.DictionaryValue;
  * @since 1.0.0
  */
 public interface DictionaryCache {
+    /**
+     * 共享公共字典时，查询与预热均需在数据库端限定归属。
+     * @return 是否限制为公共行，已有自定义缓存沿用原查询
+     */
+    default boolean publicEntriesOnly() {
+        return false;
+    }
+
 
     /**
      * 存储字典值列表到缓存

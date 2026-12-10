@@ -48,11 +48,8 @@ public class DictionaryCachePreloader implements ApplicationRunner {
         try {
             // 预热所有字典数据
             List<DictionaryType> types = dictionaryService.listDictionaryTypes();
-            Map<String, List<DictionaryValue>> allData = types.stream()
-                .collect(Collectors.toMap(
-                    DictionaryType::getCode,
-                    type -> dictionaryService.getDictionaryValues(type.getCode())
-                                         ));
+            Map<String, List<DictionaryValue>> allData = types.stream().map(DictionaryType::getCode).distinct()
+                .collect(Collectors.toMap(code -> code, dictionaryService::getDictionaryValues));
 
             dictionaryCache.putAll(allData);
             log.info("字典缓存预热完成，共加载 {} 个字典类型", allData.size());

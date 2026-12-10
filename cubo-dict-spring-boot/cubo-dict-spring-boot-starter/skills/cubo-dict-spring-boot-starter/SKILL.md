@@ -48,6 +48,8 @@ license: MIT
 
 未配置 cache-type 时默认装配内存缓存，未配置 preload-cache 时默认注册启动预热器；preload-cache: false 关闭启动查询。cache-type: none 装配无缓存实现，预热器运行时跳过查询。业务自定义 DictionaryCache 优先，不重复创建默认缓存。enable-cache 虽有字段，不是切换缓存 Bean 的条件；禁用缓存选择 cache-type: none。没有 table-prefix / consistency-check 等属性。
 
+多实例公共字典可额外引入 `dev.dong4j:eiko-dict-redis-spring-boot-starter`，设置 `cache-type: redis`。同库的实例共用 Redis 和 `zeka-stack.dict.redis.namespace`（默认应用名）。TTL 沿用秒数配置。该模式只查询公共类型和公共值，归属为 0/default 或两项均为 NULL。Redis 断连时读请求回源 MySQL，恢复后由授权管理端刷新断连期间修改过的类型。
+
 ```yaml
 zeka-stack:
   dict:

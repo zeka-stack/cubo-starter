@@ -56,6 +56,11 @@
                 <artifactId>cubo-dict-spring-boot-starter</artifactId>
                 <version>${project.version}</version>
             </dependency>
+            <dependency>
+                <groupId>dev.dong4j</groupId>
+                <artifactId>eiko-dict-redis-spring-boot-starter</artifactId>
+                <version>${project.version}</version>
+            </dependency>
             <!--endregion-->
 
             <!-- 可选 Servlet 业务工具服务端 -->

@@ -21,6 +21,9 @@ public enum DictionaryCacheType implements SerializeEnum<String> {
     /** 内存缓存 */
     MEMORY("memory", "内存缓存"),
 
+    /** 多实例共用的公共字典缓存，由 Eiko 适配器提供。 */
+    REDIS("redis", "Redis 公共字典缓存"),
+
     /** 无操作缓存 (禁用缓存) */
     NONE("none", "无操作缓存");
 
