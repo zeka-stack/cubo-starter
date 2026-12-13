@@ -255,6 +255,21 @@
                 <artifactId>cubo-endpoint-servlet-spring-boot-starter</artifactId>
                 <version>${project.version}</version>
             </dependency>
+        <dependency>
+            <groupId>dev.dong4j</groupId>
+            <artifactId>cubo-security-spring-boot-core</artifactId>
+            <version>${cubo-boot-dependencies.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>dev.dong4j</groupId>
+            <artifactId>cubo-security-spring-boot-autoconfigure</artifactId>
+            <version>${cubo-boot-dependencies.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>dev.dong4j</groupId>
+            <artifactId>cubo-security-spring-boot-starter</artifactId>
+            <version>${cubo-boot-dependencies.version}</version>
+        </dependency>
             <!--endregion-->
 
             <!--region combiner -->
